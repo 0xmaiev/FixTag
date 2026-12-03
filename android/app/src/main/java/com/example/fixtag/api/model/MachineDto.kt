@@ -11,6 +11,9 @@ data class MachineDto(
     @SerializedName("serial_number")
     val serialNumber: String,
     val model: String,
+    // where it is, when its manufacturer said so
+    val latitude: Double?,
+    val longitude: Double?,
     @SerializedName("created_at")
     val createdAt: String,
 )

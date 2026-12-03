@@ -22,6 +22,7 @@ import com.example.fixtag.data.model.SyncStatus
 import com.example.fixtag.data.model.isLocalOnly
 import com.example.fixtag.ui.INCIDENT_ID_KEY
 import com.example.fixtag.ui.showSeverity
+import com.example.fixtag.ui.showSubject
 
 
 class IncidentAdapter(
@@ -47,11 +48,9 @@ class IncidentAdapter(
         private val deleteButton: ImageButton = itemView.findViewById(R.id.deleteButton)
 
         fun bind(data: IncidentAndMachine) {
-            modelTextView.text = data.machine.model
-            serialNumberTextView.text = data.machine.serialNumber
+            showSubject(data, modelTextView, serialNumberTextView)
             deleteButton.isVisible = onDelete != null && data.incident.isLocalOnly
             deleteButton.setOnClickListener { onDelete?.invoke(data.incident) }
-            severityTextView.text = data.incident.severity.toString()
             severityTextView.showSeverity(data.incident.severity)
             descriptionTextView.text = data.incident.description
             val status = when(data.incident.syncStatus) {

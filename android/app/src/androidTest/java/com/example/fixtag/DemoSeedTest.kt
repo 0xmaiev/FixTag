@@ -97,8 +97,10 @@ class DemoSeedTest {
             val user = checkNotNull(userDao.get(id))
             val scope = user.scope
             val incidents = incidentDao.observeVisibleWithMachine(
-                null, scope.client, scope.manufacturer, scope.technician?.toString()).first()
-            val machines = machineDao.observeVisible(scope.client, scope.manufacturer).first()
+                null, scope.client, scope.manufacturer, scope.technician?.toString(),
+                scope.citizen?.toString()).first()
+            val machines = machineDao.observeVisible(
+                scope.client, scope.manufacturer, scope.citizen != null).first()
             assertEquals("${user.name}'s incidents", counts.first, incidents.size)
             assertEquals("${user.name}'s machines", counts.second, machines.size)
         }

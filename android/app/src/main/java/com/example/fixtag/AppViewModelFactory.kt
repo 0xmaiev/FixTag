@@ -11,6 +11,7 @@ import com.example.fixtag.ui.login.LoginViewModel
 import com.example.fixtag.ui.viewmodels.LoginFragmentViewModel
 import com.example.fixtag.ui.viewmodels.OrganizationsViewModel
 import com.example.fixtag.ui.viewmodels.PasswordChangeFragmentViewModel
+import com.example.fixtag.ui.viewmodels.SignUpViewModel
 
 class AppViewModelFactory(private val repository: Repository) : ViewModelProvider.Factory {
 
@@ -37,6 +38,9 @@ class AppViewModelFactory(private val repository: Repository) : ViewModelProvide
             }
             modelClass.isAssignableFrom(PasswordChangeFragmentViewModel::class.java) -> {
                 PasswordChangeFragmentViewModel(repository) as T
+            }
+            modelClass.isAssignableFrom(SignUpViewModel::class.java) -> {
+                SignUpViewModel(repository) as T
             }
             // Add any future ViewModels here if they also need the AppRepository
             else -> throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")

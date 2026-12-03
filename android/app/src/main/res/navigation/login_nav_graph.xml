@@ -7,6 +7,9 @@
     <fragment android:id="@+id/login"
         android:name="com.example.fixtag.ui.fragments.LoginFragment"
         android:label="@string/login_fragment_title" />
+    <fragment android:id="@+id/sign_up"
+        android:name="com.example.fixtag.ui.fragments.SignUpFragment"
+        android:label="@string/sign_up_fragment_title" />
     <fragment android:id="@+id/password_change"
         android:name="com.example.fixtag.ui.fragments.PasswordChangeFragment"
         android:label="@string/password_change_fragment_title" />

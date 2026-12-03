@@ -87,6 +87,17 @@
         android:text="@string/sample_incident_description"
         android:textSize="20sp" />
 
+    <!-- «também me afeta»: a citizen backs someone else's report; everyone else sees the count -->
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/supportButton"
+        style="@style/Widget.Material3.Button.OutlinedButton"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="15dp"
+        android:layout_marginTop="10dp"
+        android:checkable="true"
+        android:visibility="gone" />
+
     <LinearLayout
         android:id="@+id/associatedTechnicianLayout"
         android:layout_width="match_parent"

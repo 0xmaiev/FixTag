@@ -27,14 +27,17 @@ fun OrganizationDto.toEntity(): Organization {
         kind = kind,
         createdAt = Instant.parse(createdAt),
         syncStatus = SyncStatus.Synced,
-        nif = nif
+        nif = nif,
+        areaLatitude = areaLatitude,
+        areaLongitude = areaLongitude,
+        areaRadiusKm = areaRadiusKm,
     )
 }
 
 fun UserDto.toEntity(): User {
     return User(
         id = Uuid.parse(id),
-        organizationId = Uuid.parse(organizationId),
+        organizationId = organizationId?.let(Uuid::parse),
         organizationKind = organizationKind,
         name = name,
         email = email,
@@ -53,6 +56,8 @@ fun MachineDto.toEntity(): Machine {
         model = model,
         createdAt = Instant.parse(createdAt),
         syncStatus = SyncStatus.Synced,
+        latitude = latitude,
+        longitude = longitude,
     )
 }
 
@@ -84,6 +89,7 @@ fun IncidentUpdateDto.toEntity(incidentId: Uuid): IncidentUpdate {
         assignedToName = assignedToName,
         createdAt = Instant.parse(createdAt),
         syncStatus = SyncStatus.Synced, // this comes from the API
+        newSeverity = newSeverity,
     )
 }
 
@@ -91,7 +97,7 @@ fun IncidentDto.toEntity(id: Uuid): Incident {
     return Incident(
         id = id,
         organizationId = Uuid.parse(organizationId),
-        machineId = Uuid.parse(machineId),
+        machineId = machineId?.let(Uuid::parse),
         handledBy = Uuid.parse(handledBy),
         authorId = authorId,
         authorName = authorName,
@@ -107,6 +113,10 @@ fun IncidentDto.toEntity(id: Uuid): Incident {
         createdAt = Instant.parse(createdAt),
         updatedAt = Instant.parse(updatedAt),
         syncStatus = SyncStatus.Synced, // this comes from the API
+        category = category,
+        address = address,
+        supports = supports,
+        supportedByMe = supportedByMe,
     )
 }
 
@@ -120,15 +130,19 @@ fun Machine.toRequest(): CreateMachineRequestDto {
     return CreateMachineRequestDto(
         organizationId = organizationId.toString(),
         serialNumber = serialNumber,
-        model = model
+        model = model,
+        latitude = latitude,
+        longitude = longitude,
     )
 }
 
 fun Incident.toRequest(): CreateIncidentRequestDto {
     return CreateIncidentRequestDto(
-        machineId = machineId.toString(),
+        machineId = machineId?.toString(),
         description = description,
         severity = severity,
+        category = category,
+        address = address,
         latitude = latitude,
         longitude = longitude,
         accuracyM = accuracyM,
@@ -142,5 +156,6 @@ fun IncidentUpdate.toRequest(): UpdateIncidentRequestDto {
         message = message,
         newStatus = newStatus,
         assignedTo = assignedTo,
+        newSeverity = newSeverity,
     )
 }

@@ -44,11 +44,15 @@ data class IncidentUpdate(
     @ColumnInfo(name = "created_at")
     val createdAt: Instant,
     @ColumnInfo(name = "sync_status", defaultValue = "Pending")
-    val syncStatus: SyncStatus = SyncStatus.Pending // Default to pending
+    val syncStatus: SyncStatus = SyncStatus.Pending, // Default to pending
+    // the severity support staff gave a citizen's report when triaging it
+    @ColumnInfo(name = "new_severity")
+    val newSeverity: IncidentSeverity? = null,
 ){
     companion object {
         fun create(id: Uuid, incidentId: Uuid, authorName: String, message: String?,
-                   newStatus: IncidentStatus?, assignedTo: Uuid?, assignedToName: String?): IncidentUpdate {
+                   newStatus: IncidentStatus?, assignedTo: Uuid?, assignedToName: String?,
+                   newSeverity: IncidentSeverity? = null): IncidentUpdate {
             return IncidentUpdate(
                 id,
                 incidentId,
@@ -58,7 +62,8 @@ data class IncidentUpdate(
                 assignedTo?.toString(),
                 assignedToName,
                 Clock.System.now(),
-                SyncStatus.Pending
+                SyncStatus.Pending,
+                newSeverity,
             )
         }
     }

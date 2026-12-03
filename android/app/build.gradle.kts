@@ -19,6 +19,12 @@ android {
         versionName = "1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        // the API the full app talks to. By default a server on this computer, as the emulator
+        // sees it; a hosted one goes in gradle.properties or on the command line, outside the
+        // code: ./gradlew assembleFullRelease -Pfixtag.apiUrl=https://...
+        val apiUrl = providers.gradleProperty("fixtag.apiUrl").getOrElse("http://10.0.2.2:8090")
+        buildConfigField("String", "API_URL", "\"$apiUrl\"")
     }
 
     buildTypes {

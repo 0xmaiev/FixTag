@@ -2,6 +2,7 @@ package com.example.fixtag.api
 
 import android.content.Context
 import android.util.Log
+import com.example.fixtag.BuildConfig
 import com.example.fixtag.data.Database
 import com.example.fixtag.data.model.Auth
 import com.google.gson.FieldNamingPolicy
@@ -57,7 +58,8 @@ class AuthInterceptor(private val context: Context): Interceptor {
 }
 
 object ApiClient {
-    private const val BASE_URL = "http://10.0.2.2:8090"
+    // set in app/build.gradle.kts, so pointing the app at a hosted server needs no code change
+    private const val BASE_URL = BuildConfig.API_URL
 
     private var refreshApi: ApiService? = null
 

@@ -1,5 +1,6 @@
 package com.example.fixtag.api.model
 
+import com.example.fixtag.data.model.IncidentSeverity
 import com.example.fixtag.data.model.IncidentStatus
 import com.google.gson.annotations.SerializedName
 
@@ -19,6 +20,9 @@ data class IncidentUpdateDto(
     val assignedTo: String?,
     @SerializedName("assigned_to_name")
     val assignedToName: String?,
+    // the severity support staff gave it when triaging
+    @SerializedName("new_severity")
+    val newSeverity: IncidentSeverity?,
     @SerializedName("created_at")
     val createdAt: String,
 )

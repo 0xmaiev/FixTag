@@ -9,6 +9,7 @@ import androidx.room.withTransaction
 import com.example.fixtag.ATTACHMENTS_DIR
 import com.example.fixtag.BuildConfig
 import com.example.fixtag.api.ApiService
+import com.example.fixtag.api.CitizenSignUpRequestDto
 import com.example.fixtag.api.CreateMemberRequestDto
 import com.example.fixtag.api.LoginRequestDto
 import com.example.fixtag.api.ManagerInfoDto
@@ -16,6 +17,7 @@ import com.example.fixtag.api.RegisterClientRequestDto
 import com.example.fixtag.api.PasswordChangeRequestDto
 import com.example.fixtag.api.model.TokenResponseDto
 import com.example.fixtag.data.model.Attachment
+import com.example.fixtag.data.model.AttachmentKind
 import com.example.fixtag.data.model.Auth
 import com.example.fixtag.data.model.ClientManufacturerLink
 import com.example.fixtag.data.model.Incident
@@ -30,6 +32,7 @@ import com.example.fixtag.data.model.SyncStatus
 import com.example.fixtag.data.model.TechnicianWithLoad
 import com.example.fixtag.data.model.User
 import com.example.fixtag.data.model.UserRole
+import com.example.fixtag.data.model.distanceInArea
 import com.example.fixtag.data.model.isLocalOnly
 import com.example.fixtag.data.model.scope
 import kotlinx.coroutines.Dispatchers
@@ -78,6 +81,10 @@ class Repository(
     private fun <T> whenSignedIn(query: (User) -> Flow<List<T>>): Flow<List<T>> =
         currentUser.flatMapLatest { user -> if (user == null) flowOf(emptyList()) else query(user) }
 
+    // a list of the signed-in user's organization, empty for a citizen, who has none
+    private fun <T> whenInOrganization(query: (Uuid) -> Flow<List<T>>): Flow<List<T>> =
+        whenSignedIn { user -> user.organizationId?.let(query) ?: flowOf(emptyList()) }
+
     enum class DeleteResult { Deleted, NotPending, InUse }
 
     // what registering a client did, as POST /clients answers it
@@ -97,6 +104,13 @@ class Repository(
         data class Created(val user: User, val temporaryPassword: String?) : MemberCreation
         data object EmailTaken : MemberCreation  // 409
         data object Failed : MemberCreation      // offline, or any other answer
+    }
+
+    // what signing up did, as POST /citizens answers it
+    sealed interface SignUp {
+        data class SignedUp(val user: User) : SignUp  // 201, already logged in
+        data object EmailTaken : SignUp               // 409
+        data object Failed : SignUp                   // offline, or any other answer
     }
 
     // what changing the password did, as POST /me/password answers it
@@ -177,7 +191,7 @@ class Repository(
         Log.d("Repository", "Got $userData")
         val user = User(
             id = Uuid.parse(userData.id),
-            organizationId = Uuid.parse(userData.organizationId),
+            organizationId = userData.organizationId?.let(Uuid::parse),
             organizationKind = userData.organizationKind,
             name = userData.name,
             email = userData.email,
@@ -193,6 +207,25 @@ class Repository(
         db.getUserDao().upsert(user)
         this.user = user
         return user
+    }
+
+    // the citizens' own sign-up, the only open one. The server answers like /login, so the new
+    // citizen is signed in at once. Online only: the server is what knows every email
+    suspend fun signUp(name: String, email: String, password: String): SignUp {
+        try {
+            val response = apiService.registerCitizen(CitizenSignUpRequestDto(name, email, password))
+            Log.d("Repository", "Got ${response.code()} from /citizens")
+            val body = response.body()
+            return when {
+                response.isSuccessful && body != null -> SignUp.SignedUp(saveSession(body))
+                // the form already checks the name, the email and the length, which leaves the email
+                response.code() == 409 -> SignUp.EmailTaken
+                else -> SignUp.Failed
+            }
+        } catch (e: Exception) {
+            Log.d("Repository", e.toString())
+            return SignUp.Failed
+        }
     }
 
     // the server swaps the temporary password and answers like /login. The old access token still
@@ -249,12 +282,14 @@ class Repository(
                 val body = response.body()!!
                 val organizations = body.map { it.toEntity() }
                 // the server answers the caller's own organization plus every one linked to it, so
-                // each organization of the other kind is a link (the clients screen reads them)
-                val me = checkNotNull(user)
-                val links = organizations.filter { it.kind != me.organizationKind }.map { other ->
+                // each other organization is a link (the clients screen reads them), and the
+                // manufacturer is whichever of the two is one. A public entity is on the client's
+                // side. A citizen has no organization and gets every public entity, without links
+                val mine = checkNotNull(user).organizationId
+                val links = if (mine == null) emptyList() else organizations.filter { it.id != mine }.map { other ->
                     val (client, manufacturer) =
-                        if (me.organizationKind == OrganizationKind.Cliente) me.organizationId to other.id
-                        else other.id to me.organizationId
+                        if (other.kind == OrganizationKind.Fabricante) mine to other.id
+                        else other.id to mine
                     ClientManufacturerLink(client, manufacturer, Clock.System.now(), SyncStatus.Synced)
                 }
                 db.withTransaction {  // the links point at the organizations
@@ -479,6 +514,10 @@ class Repository(
             // but we can check if the file actually exists beforehand
             // and if not, we remove the attachment entirely
             if (attachmentFile.exists()){
+                // a camera photo is several MB: the server gets a smaller copy (Photos.kt)
+                if (attachment.kind == AttachmentKind.Photo) {
+                    withContext(Dispatchers.Default) { shrinkPhoto(attachmentFile) }
+                }
                 val request = attachmentFile.asRequestBody(attachment.contentType.toMediaType())
                 val response = apiService.addAttachment(
                     attachment.incidentId.toString(),
@@ -545,14 +584,14 @@ class Repository(
 
     // the clients the signed-in manufacturer serves; only its support staff open these screens
     fun observeOrganizations(): Flow<List<Organization>> =
-        whenSignedIn { db.getOrganizationDao().observeClients(it.organizationId) }
+        whenInOrganization { db.getOrganizationDao().observeClients(it) }
 
     // support staff hand incidents to their own organization's technicians, as the server checks
     fun observeTechnicians(): Flow<List<TechnicianWithLoad>> =
-        whenSignedIn { db.getUserDao().observeTechnicians(it.organizationId) }
+        whenInOrganization { db.getUserDao().observeTechnicians(it) }
 
     fun observeMembers(): Flow<List<User>> =
-        whenSignedIn { db.getUserDao().observeMembers(it.organizationId) }
+        whenInOrganization { db.getUserDao().observeMembers(it) }
 
     // the demo phone holds every organization, so each list only shows what the server would send
     // the signed-in profile (User.scope)
@@ -565,7 +604,8 @@ class Repository(
         whenSignedIn { user ->
             val scope = user.scope
             db.getIncidentDao().observeVisibleWithMachine(
-                machine, scope.client, scope.manufacturer, scope.technician?.toString())
+                machine, scope.client, scope.manufacturer, scope.technician?.toString(),
+                scope.citizen?.toString())
         }
 
     fun observeIncidentAndMachine(id: Uuid): Flow<IncidentAndMachine> {
@@ -585,17 +625,66 @@ class Repository(
     }
 
     fun observeMachines(): Flow<List<Machine>> =
-        whenSignedIn { db.getMachineDao().observeVisible(it.scope.client, it.scope.manufacturer) }
+        whenSignedIn {
+            db.getMachineDao().observeVisible(it.scope.client, it.scope.manufacturer, it.scope.citizen != null)
+        }
 
     fun observePendingCount() = db.getSyncStateDao().observePendingCount()
 
     fun observeMachinesWithStats(): Flow<List<MachineWithStats>> =
         whenSignedIn {
             db.getMachineDao().observeVisibleWithStats(
-                it.scope.client, it.scope.manufacturer, since = Clock.System.now() - 30.days)
+                it.scope.client, it.scope.manufacturer, it.scope.citizen != null,
+                since = Clock.System.now() - 30.days)
         }
 
     suspend fun getIncident(id: Uuid): Incident? = db.getIncidentDao().get(id)
+
+    suspend fun getOrganization(id: Uuid): Organization? = db.getOrganizationDao().get(id)
+
+    // where a problem in a public space goes, as the server's public_space_owner picks it: a
+    // public entity's staff report in their own spaces, and a citizen's report goes to the entity
+    // whose area holds the point, the nearest centre when areas overlap. Null when none covers
+    // it, which the server would refuse. The server picks again when the report arrives; this is
+    // so the phone can save and show it in the meantime
+    suspend fun publicEntityFor(reporter: User, latitude: Double?, longitude: Double?): Organization? {
+        if (reporter.organizationKind == OrganizationKind.EntidadePublica) {
+            return reporter.organizationId?.let { db.getOrganizationDao().get(it) }
+        }
+        if (latitude == null || longitude == null) return null
+        return db.getOrganizationDao().getPublicEntities()
+            .mapNotNull { entity -> entity.distanceInArea(latitude, longitude)?.let { entity to it } }
+            .minByOrNull { (_, distance) -> distance }
+            ?.first
+    }
+
+    // «também me afeta». Online only, so the server counts each citizen once; the answer brings
+    // the new count. The demo phone counts it itself
+    suspend fun setSupport(incidentId: Uuid, supported: Boolean): Boolean {
+        if (BuildConfig.OFFLINE_DEMO) {
+            db.withTransaction {
+                val incident = db.getIncidentDao().get(incidentId) ?: return@withTransaction
+                if (incident.supportedByMe != supported) db.getIncidentDao().upsert(incident.copy(
+                    supports = incident.supports + if (supported) 1 else -1,
+                    supportedByMe = supported,
+                ))
+            }
+            return true
+        }
+        try {
+            val response =
+                if (supported) apiService.supportIncident(incidentId.toString())
+                else apiService.withdrawSupport(incidentId.toString())
+            Log.d("Repository", "Got ${response.code()} from /incidents/$incidentId/support")
+            val body = response.body() ?: return false
+            // someone else's report, so this phone never has a pending edit of it to keep
+            db.getIncidentDao().upsert(body.toEntity(incidentId))
+            return true
+        } catch (e: Exception) {
+            Log.d("Repository", e.toString())
+            return false
+        }
+    }
 
     suspend fun isSerialNumberTaken(serialNumber: String, exceptId: Uuid) =
         db.getMachineDao().isSerialNumberTaken(serialNumber, exceptId)
@@ -611,7 +700,7 @@ class Repository(
         else registerClientOnline(client, managerName, managerEmail)
 
     private suspend fun registerClientOnline(client: Organization, managerName: String, managerEmail: String): Registration {
-        val manufacturerId = checkNotNull(user).organizationId
+        val manufacturerId = checkNotNull(user?.organizationId)
         try {
             val response = apiService.registerClient(
                 RegisterClientRequestDto(client.nif, client.name, ManagerInfoDto(managerName, managerEmail)))
@@ -645,10 +734,11 @@ class Repository(
     }
 
     private suspend fun registerClientLocally(client: Organization, managerName: String, managerEmail: String): Registration {
-        val manufacturerId = checkNotNull(user).organizationId
+        val manufacturerId = checkNotNull(user?.organizationId)
         return db.withTransaction {
             val existing = db.getOrganizationDao().findByNif(client.nif)
-            if (existing != null && existing.kind != OrganizationKind.Cliente) {
+            // a public entity's NIF only gets linked too, so the manufacturer can register its equipment
+            if (existing != null && existing.kind == OrganizationKind.Fabricante) {
                 return@withTransaction Registration.NifIsAManufacturer
             }
             var manager: User? = null
@@ -715,8 +805,8 @@ class Repository(
     }
 
     // Room has no trigger like the server's incident_updates_after_insert, so the incident takes the
-    // new status and technician here, in the same transaction. Its sync status stays as it was:
-    // the update is what gets sent, and the server applies it there the same way
+    // new status, technician and severity here, in the same transaction. Its sync status stays as
+    // it was: the update is what gets sent, and the server applies it there the same way
     suspend fun createIncidentUpdate(incidentUpdate: IncidentUpdate) {
         db.withTransaction {
             db.getIncidentUpdateDao().upsert(incidentUpdate)
@@ -725,6 +815,7 @@ class Repository(
                 status = incidentUpdate.newStatus ?: incident.status,
                 assignedTo = incidentUpdate.assignedTo?.let(Uuid::parse) ?: incident.assignedTo,
                 assignedToName = incidentUpdate.assignedToName ?: incident.assignedToName,
+                severity = incidentUpdate.newSeverity ?: incident.severity,
             ))
         }
         syncScheduler.syncNow()

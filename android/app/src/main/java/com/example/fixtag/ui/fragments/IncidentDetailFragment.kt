@@ -21,6 +21,7 @@ import com.example.fixtag.FixTag
 import com.example.fixtag.ui.ItemViewModelFactory
 import com.example.fixtag.R
 import com.example.fixtag.data.model.AttachmentKind
+import com.example.fixtag.data.model.IncidentSeverity
 import com.example.fixtag.data.model.IncidentStatus
 import com.example.fixtag.ui.INCIDENT_ID_KEY
 import com.example.fixtag.ui.VoicePlayer
@@ -29,11 +30,14 @@ import com.example.fixtag.ui.adapters.MessageAdapter
 import com.example.fixtag.ui.label
 import com.example.fixtag.ui.showPhoto
 import com.example.fixtag.ui.showSeverity
+import com.example.fixtag.ui.showSubject
 import com.example.fixtag.ui.viewmodels.IncidentDetailViewModel
 import com.google.android.material.appbar.MaterialToolbar
+import com.google.android.material.button.MaterialButton
 import com.google.android.material.chip.Chip
 import com.google.android.material.chip.ChipGroup
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.google.android.material.snackbar.Snackbar
 import kotlinx.coroutines.launch
 
 class IncidentDetailFragment : Fragment() {
@@ -51,6 +55,7 @@ class IncidentDetailFragment : Fragment() {
     private lateinit var technician: TextView
     private lateinit var selectTechnician: Button
     private lateinit var addUpdate: Chip
+    private lateinit var supportButton: MaterialButton
     private lateinit var messageAdapter: MessageAdapter
     private lateinit var attachmentAdapter: AttachmentAdapter
     private lateinit var messagesHeader: TextView
@@ -108,6 +113,7 @@ class IncidentDetailFragment : Fragment() {
         technician = view.findViewById(R.id.technician)
         selectTechnician = view.findViewById(R.id.selectTechnicianButton)
         addUpdate = view.findViewById(R.id.chip)
+        supportButton = view.findViewById(R.id.supportButton)
         messagesHeader = view.findViewById(R.id.messagesSectionHeaderTextView)
         messagesRecyclerView = view.findViewById(R.id.messagesRecyclerView)
         messagesRecyclerView.adapter = messageAdapter
@@ -116,6 +122,7 @@ class IncidentDetailFragment : Fragment() {
 
         selectTechnician.setOnClickListener { pickTechnician() }
         addUpdate.setOnClickListener { showUpdateDialog() }
+        supportButton.setOnClickListener { toggleSupport() }
 
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -124,10 +131,8 @@ class IncidentDetailFragment : Fragment() {
                         if (data != null) {
                             toolbar.subtitle = getString(data.incident.status.label())
                             incidentDescription.text = data.incident.description
-                            incidentSeverity.text = data.incident.severity.toString()
                             incidentSeverity.showSeverity(data.incident.severity)
-                            machineModel.text = data.machine.model
-                            machineSerialNumber.text = data.machine.serialNumber
+                            showSubject(data, machineModel, machineSerialNumber)
                             technician.text = data.incident.assignedToName
                                 ?: getString(R.string.no_technician_assigned)
                         }
@@ -137,6 +142,19 @@ class IncidentDetailFragment : Fragment() {
                     viewModel.permissions.collect { allowed ->
                         toolbar.menu.findItem(R.id.edit).isVisible = allowed.edit
                         selectTechnician.isVisible = allowed.assign
+                        addUpdate.isVisible = allowed.message
+                    }
+                }
+                launch {
+                    viewModel.support.collect { support ->
+                        supportButton.isVisible = support != null && (support.canSupport || support.count > 0)
+                        if (support != null) {
+                            supportButton.isEnabled = support.canSupport
+                            supportButton.isChecked = support.mine
+                            supportButton.text =
+                                if (support.canSupport) getString(R.string.support_button, support.count)
+                                else resources.getQuantityString(R.plurals.supports_count, support.count, support.count)
+                        }
                     }
                 }
                 launch {
@@ -178,11 +196,32 @@ class IncidentDetailFragment : Fragment() {
         }
     }
 
+    // online only: the server counts each citizen once. A failure puts the button back
+    private fun toggleSupport() {
+        viewLifecycleOwner.lifecycleScope.launch {
+            if (!viewModel.toggleSupport()) {
+                supportButton.isChecked = viewModel.support.value?.mine == true
+                Snackbar.make(requireView(), R.string.support_failed, Snackbar.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    private val severityChips = mapOf(
+        R.id.severityLowChip to IncidentSeverity.Low,
+        R.id.severityMediumChip to IncidentSeverity.Medium,
+        R.id.severityCriticalChip to IncidentSeverity.Critical,
+    )
+
     private fun showUpdateDialog() {
         val form = layoutInflater.inflate(R.layout.dialog_incident_update, null)
         val message = form.findViewById<EditText>(R.id.message)
         val status = form.findViewById<ChipGroup>(R.id.status)
         status.isVisible = viewModel.permissions.value.changeStatus
+        // triage: starts on the current severity, "Por triar" has none checked
+        val severity = form.findViewById<ChipGroup>(R.id.severity)
+        form.findViewById<View>(R.id.severitySection).isVisible = viewModel.permissions.value.triage
+        val currentSeverity = viewModel.incident.value?.incident?.severity
+        severityChips.entries.find { it.value == currentSeverity }?.let { severity.check(it.key) }
         val dialog = MaterialAlertDialogBuilder(requireContext())
             .setTitle(R.string.add_incident_update)
             .setView(form)
@@ -195,7 +234,9 @@ class IncidentDetailFragment : Fragment() {
                 R.id.statusResolvedChip -> IncidentStatus.Resolved
                 else -> null
             }
-            if (viewModel.postUpdate(message.text.toString(), newStatus)) {
+            // only a change is an update, otherwise every message would repeat the severity
+            val newSeverity = severityChips[severity.checkedChipId]?.takeIf { it != currentSeverity }
+            if (viewModel.postUpdate(message.text.toString(), newStatus, newSeverity)) {
                 Toast.makeText(requireContext(), R.string.update_saved, Toast.LENGTH_SHORT).show()
                 dialog.dismiss()
             } else {

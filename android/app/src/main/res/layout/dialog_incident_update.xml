@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- what IncidentDetailFragment asks for a new update: a message and/or a new status -->
+<!-- what IncidentDetailFragment asks for a new update: a message, a new status and/or a severity -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
@@ -51,5 +51,49 @@
             android:text="@string/incident_resolved" />
 
     </com.google.android.material.chip.ChipGroup>
+
+    <!-- triage, only for the support staff that handle the incident. Starts on the current
+         severity, and only a different one is sent -->
+    <LinearLayout
+        android:id="@+id/severitySection"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:orientation="vertical">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/severity_section_title" />
+
+        <com.google.android.material.chip.ChipGroup
+            android:id="@+id/severity"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            app:singleSelection="true">
+
+            <com.google.android.material.chip.Chip
+                android:id="@+id/severityLowChip"
+                style="@style/Widget.Material3.Chip.Filter"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/severity_low" />
+
+            <com.google.android.material.chip.Chip
+                android:id="@+id/severityMediumChip"
+                style="@style/Widget.Material3.Chip.Filter"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/severity_medium" />
+
+            <com.google.android.material.chip.Chip
+                android:id="@+id/severityCriticalChip"
+                style="@style/Widget.Material3.Chip.Filter"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/severity_critical" />
+
+        </com.google.android.material.chip.ChipGroup>
+    </LinearLayout>
 
 </LinearLayout>

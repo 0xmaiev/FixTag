@@ -107,6 +107,16 @@
     <string name="severity_low">Low</string>
     <string name="severity_medium">Medium</string>
     <string name="severity_critical">Critical</string>
+    <!-- a citizen's report until support staff triage it -->
+    <string name="severity_untriaged">Untriaged</string>
+
+    <!-- what kind of problem in a public space -->
+    <string name="category_lighting">Lighting</string>
+    <string name="category_pavement">Pavement</string>
+    <string name="category_street_furniture">Street furniture</string>
+    <string name="category_cleaning">Cleaning</string>
+    <string name="category_signage">Signage</string>
+    <string name="category_other">Other</string>
 
     <string name="incident_received">Received</string>
     <string name="incident_analysis">Analysing</string>
@@ -190,6 +200,7 @@
     <string name="role_technician">Technician</string>
     <string name="role_assistance">Assistance</string>
     <string name="role_manager">Manager</string>
+    <string name="role_citizen">Citizen</string>
 
     <!-- incident detail: edit, updates and the technician -->
     <string name="edit">Edit</string>
@@ -234,4 +245,26 @@
     <string name="done">Done</string>
     <string name="registration_failed">Couldn\'t register the client. Registering needs a connection to the server.</string>
     <string name="member_creation_failed">Couldn\'t create the account. Creating accounts needs a connection to the server.</string>
+
+    <!-- 12/06: citizens and public entities -->
+    <string name="action_sign_up">Create a citizen account</string>
+    <string name="sign_up_fragment_title">Citizen account</string>
+    <string name="sign_up_intro">Report problems in the public spaces around you and follow what happens to them. Organizations\' accounts are created by their manager.</string>
+    <string name="sign_up_failed">Couldn\'t create the account. Signing up needs a connection to the server.</string>
+    <string name="subject_public_space">Public space</string>
+    <string name="subject_machine">Equipment</string>
+    <string name="category_section_title">Category</string>
+    <string name="empty_category_error">Pick a category</string>
+    <string name="address_hint">Street and number, or a landmark (optional)</string>
+    <string name="no_location">No location yet</string>
+    <string name="location_value" translatable="false">%1$s (±%2$d m)</string>
+    <string name="empty_location_error">Add the location: it decides which public entity handles it</string>
+    <string name="no_public_entity_error">No public entity covers this location</string>
+    <string name="support_button">Also affects me · %d</string>
+    <plurals name="supports_count">
+        <item quantity="one">%d citizen affected</item>
+        <item quantity="other">%d citizens affected</item>
+    </plurals>
+    <string name="support_failed">Couldn\'t reach the server. Try again.</string>
+    <string name="update_severity">Severity: %s</string>
 </resources>

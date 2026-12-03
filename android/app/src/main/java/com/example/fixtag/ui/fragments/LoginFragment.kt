@@ -14,6 +14,7 @@ import androidx.fragment.app.Fragment
 import androidx.fragment.app.activityViewModels
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.Observer
+import androidx.navigation.fragment.findNavController
 import com.example.fixtag.AppViewModelFactory
 import com.example.fixtag.BuildConfig
 import com.example.fixtag.FixTag
@@ -122,6 +123,10 @@ class LoginFragment : Fragment(R.layout.fragment_login) {
         login.setOnClickListener {
             loading.visibility = View.VISIBLE
             viewModel.login(username.text.toString(), password.text.toString())
+        }
+        // inside the login form, so the demo, which hides the form, never shows it
+        view.findViewById<Button>(R.id.signUp).setOnClickListener {
+            findNavController().navigate(R.id.sign_up)
         }
     }
 

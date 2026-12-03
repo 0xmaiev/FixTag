@@ -34,9 +34,10 @@ class DemoSeedRulesTest {
     @Test
     fun rolesMatchTheOrganization() {
         for (user in users.values) {
-            val roles = when (organizations.getValue(user.organizationId).kind) {
+            val organizationId = checkNotNull(user.organizationId) { "${user.name} has no organization" }
+            val roles = when (organizations.getValue(organizationId).kind) {
                 OrganizationKind.Cliente -> setOf(UserRole.Operador, UserRole.Gestor)
-                OrganizationKind.Fabricante ->
+                OrganizationKind.Fabricante, OrganizationKind.EntidadePublica ->
                     setOf(UserRole.Assistencia, UserRole.Tecnico, UserRole.Gestor)
             }
             assertTrue("${user.name} can't be ${user.role} there", user.role in roles)
@@ -53,7 +54,7 @@ class DemoSeedRulesTest {
     @Test
     fun incidentsMatchTheirMachineAndHistory() {
         for (incident in incidents) {
-            val machine = machines.getValue(incident.machineId)
+            val machine = machines.getValue(checkNotNull(incident.machineId))
             assertEquals(machine.organizationId, incident.organizationId)
             assertEquals(machine.manufacturerId, incident.handledBy)
             assertTrue(incident.reportedAt <= incident.createdAt)

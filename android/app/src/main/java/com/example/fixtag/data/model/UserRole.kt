@@ -55,6 +55,14 @@ import com.google.gson.annotations.SerializedName
 // Operators can only create Incidents and see those related to their
 // Organization's Machines.
 
+// -------------------------------------------------------------------------------------
+// Citizens
+// -------------------------------------------------------------------------------------
+
+// Citizens are the only accounts without an organization, and the only ones anyone can
+// open. They report problems in public spaces, which go to the public entity whose area
+// they're in, and see every public incident, without who reported it.
+
 enum class UserRole {
     // platform admin account
     @SerializedName("admin")
@@ -72,7 +80,10 @@ enum class UserRole {
     // organization manager, high level data view, adds assistance
     // accounts to organization
     @SerializedName("gestor")
-    Gestor;
+    Gestor,
+    // a member of the public, without an organization
+    @SerializedName("cidadao")
+    Cidadao;
 
     companion object {
         fun fromCustomString(role: String): UserRole {
@@ -91,6 +102,9 @@ enum class UserRole {
                 }
                 "gestor" -> {
                     UserRole.Gestor
+                }
+                "cidadao" -> {
+                    UserRole.Cidadao
                 }
                 else -> {
                     throw Exception("invalid user role")
@@ -113,6 +127,9 @@ enum class UserRole {
                 }
                 UserRole.Gestor -> {
                     "gestor"
+                }
+                UserRole.Cidadao -> {
+                    "cidadao"
                 }
             }
         }

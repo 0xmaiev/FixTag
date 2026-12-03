@@ -6,10 +6,11 @@ import com.google.gson.annotations.SerializedName
 
 data class UserDto(
     val id: String,
+    // null for a citizen, the only account without an organization
     @SerializedName("organization_id")
-    val organizationId: String,
+    val organizationId: String?,
     @SerializedName("organization_kind")
-    val organizationKind: OrganizationKind,
+    val organizationKind: OrganizationKind?,
     val name: String,
     val email: String,
     @SerializedName("must_change_password")

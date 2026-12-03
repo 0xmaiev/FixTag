@@ -27,7 +27,7 @@ import com.example.fixtag.data.model.SyncStateDao
 
 const val DATABASE_NAME = "database"
 
-@Database(version = 2,
+@Database(version = 3,
     entities = [
         Auth::class,
         Organization::class,

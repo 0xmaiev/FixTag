@@ -16,10 +16,11 @@ import kotlin.uuid.Uuid
 data class User(
     @PrimaryKey
     val id: Uuid,
+    // null only for a citizen, who belongs to no organization
     @ColumnInfo(name = "organization_id")
-    val organizationId: Uuid,
+    val organizationId: Uuid?,
     @ColumnInfo(name = "organization_kind")
-    val organizationKind: OrganizationKind,
+    val organizationKind: OrganizationKind?,
     val name: String,
     val email: String,
     @ColumnInfo(name = "role")
@@ -30,7 +31,7 @@ data class User(
     val syncStatus: SyncStatus = SyncStatus.Pending // Default to pending
 )  {
     companion object {
-        fun create(id: Uuid, organizationId: Uuid, organizationKind: OrganizationKind,
+        fun create(id: Uuid, organizationId: Uuid?, organizationKind: OrganizationKind?,
                    name: String, email: String, role: UserRole): User {
             return User(
                 id,
@@ -49,30 +50,47 @@ data class User(
 
 fun rolesOf(kind: OrganizationKind) = when (kind) {
     OrganizationKind.Cliente -> listOf(UserRole.Operador, UserRole.Gestor)
-    OrganizationKind.Fabricante -> listOf(UserRole.Assistencia, UserRole.Tecnico, UserRole.Gestor)
+    // a public entity has the same staff as a manufacturer
+    OrganizationKind.Fabricante, OrganizationKind.EntidadePublica ->
+        listOf(UserRole.Assistencia, UserRole.Tecnico, UserRole.Gestor)
 }
 
-// triages incidents, assigns technicians, registers clients and machines
+val User.isCitizen get() = role == UserRole.Cidadao
+
+// triages incidents and assigns technicians: a manufacturer's or a public entity's
 val User.isSupport get() =
-    organizationKind == OrganizationKind.Fabricante &&
+    (organizationKind == OrganizationKind.Fabricante || organizationKind == OrganizationKind.EntidadePublica) &&
             (role == UserRole.Assistencia || role == UserRole.Gestor)
 
-// accounts are always created in the creator's own organization
+// registers clients and their machines, which only a manufacturer's support staff do
+val User.isManufacturerSupport get() = isSupport && organizationKind == OrganizationKind.Fabricante
+
+// the server's handles(): support staff only triage and assign what their organization handles. A
+// public entity's staff also see the incidents on its own equipment, which its manufacturer handles
+fun User.handles(incident: Incident) = isSupport && incident.handledBy == organizationId
+
+// accounts are always created in the creator's own organization, so a citizen creates none
 fun User.canCreate(role: UserRole) = when (this.role) {
-    UserRole.Gestor -> role in rolesOf(organizationKind)
+    UserRole.Gestor -> organizationKind != null && role in rolesOf(organizationKind)
     UserRole.Assistencia -> role == UserRole.Tecnico
     else -> false
 }
 
 // the roles of the accounts this user can create, empty for everyone else
-val User.creatableRoles get() = rolesOf(organizationKind).filter { canCreate(it) }
+val User.creatableRoles get() =
+    organizationKind?.let { kind -> rolesOf(kind).filter { canCreate(it) } }.orEmpty()
 
-// what this user can see, each non-null field narrows it
-data class Scope(val client: Uuid?, val manufacturer: Uuid?, val technician: Uuid?)
+// what this user can see, each non-null field narrows it (the server's Scope)
+data class Scope(val client: Uuid?, val manufacturer: Uuid?, val technician: Uuid?, val citizen: Uuid? = null)
 
 val User.scope get() = when {
+    // every public incident and their own reports
+    isCitizen -> Scope(null, null, null, citizen = id)
     organizationKind == OrganizationKind.Cliente -> Scope(organizationId, null, null)
+    // a manufacturer's or a public entity's technician
     role == UserRole.Tecnico -> Scope(null, organizationId, id)
+    // what the entity owns, like a client: its public spaces and its equipment
+    organizationKind == OrganizationKind.EntidadePublica -> Scope(organizationId, null, null)
     else -> Scope(null, organizationId, null)
 }
 
