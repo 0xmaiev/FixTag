@@ -21,15 +21,15 @@ pub struct Technician {
     pub open_incidents: i64,
 }
 
-/// The technicians of the caller's manufacturer, who its support staff can assign incidents
-/// to, least busy first.
+/// The technicians of the caller's manufacturer or public entity, who its support staff can
+/// assign incidents to, least busy first.
 #[utoipa::path(
     get,
     path = "/technicians",
     tag = "technicians",
     responses(
         (status = 200, body = Vec<Technician>),
-        (status = 403, description = "Not a manufacturer's support staff", body = ErrorBody),
+        (status = 403, description = "Not support staff of a manufacturer or a public entity", body = ErrorBody),
     ),
     security(("bearer" = [])),
 )]
@@ -42,6 +42,7 @@ pub async fn fetch_technicians(
             "only support staff can list technicians".into(),
         ));
     }
+    let (organization_id, _) = user.organization()?;
 
     let technicians = sqlx::query_as::<_, Technician>(
         "SELECT u.id, u.organization_id, u.name,
@@ -52,7 +53,7 @@ pub async fn fetch_technicians(
           GROUP BY u.id
           ORDER BY open_incidents, u.name",
     )
-    .bind(user.organization_id)
+    .bind(organization_id)
     .fetch_all(&state.db)
     .await?;
 

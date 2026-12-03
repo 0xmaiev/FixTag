@@ -6,14 +6,17 @@ use utoipa::{
 #[openapi(
     info(
         title = "FixTag API",
-        description = "Incident reporting for industrial machines. Clients own machines made by \
-                       one or more manufacturers,and each manufacturer's staff only see the \
-                       machines it made and their incidents. Errors are returned as \
-                       `{\"error\": \"...\"}` with a 4xx/5xx status.",
+        description = "Incident reporting for industrial machines and public spaces. Clients \
+                       own machines made by one or more manufacturers, and each manufacturer's \
+                       staff only see the machines it made and their incidents. Citizens report \
+                       problems in public spaces, which go to the public entity whose area they \
+                       are in, and see every public incident without who reported it. Errors \
+                       are returned as `{\"error\": \"...\"}` with a 4xx/5xx status.",
     ),
     paths(
         crate::routes::health::health,
         crate::routes::login::login,
+        crate::routes::citizens::register_citizen,
         crate::routes::refresh::refresh,
         crate::routes::devices::register_token,
         crate::routes::organizations::fetch_organizations,
@@ -29,6 +32,8 @@ use utoipa::{
         crate::routes::incidents::fetch_incident_by_id,
         crate::routes::incidents::create_incident,
         crate::routes::incidents::update_incident,
+        crate::routes::incidents::support_incident,
+        crate::routes::incidents::withdraw_support,
         crate::routes::incidents::add_attachment,
         crate::routes::attachments::fetch_attachment,
     ),

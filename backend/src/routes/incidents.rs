@@ -5,8 +5,8 @@ use {
         error::{Error, ErrorBody},
         incident_scope, machine_scope,
         models::{
-            Attachment, AttachmentKind, Incident, IncidentSeverity, IncidentStatus, IncidentUpdate,
-            UserRole,
+            Attachment, AttachmentKind, Incident, IncidentCategory, IncidentSeverity,
+            IncidentStatus, IncidentUpdate, OrganizationKind, UserRole,
         },
         openapi::Binary,
         routes::{MAX_LIMIT, PaginationParams},
@@ -31,19 +31,28 @@ use {
 macro_rules! incident_columns {
     () => {
         "i.id, i.organization_id, i.handled_by, i.machine_id, i.author_id, u.name AS author_name,
-         i.description, i.severity, i.status, i.assigned_to, assignee.name AS assigned_to_name,
-         i.latitude, i.longitude, i.accuracy_m, i.reported_at, i.created_at, i.updated_at"
+         i.description, i.severity, i.category, i.address, i.status, i.assigned_to,
+         assignee.name AS assigned_to_name, i.latitude, i.longitude, i.accuracy_m, i.reported_at,
+         i.created_at, i.updated_at"
     };
 }
 
 #[derive(Deserialize, utoipa::ToSchema)]
 pub struct IncidentInput {
-    pub machine_id: Uuid,
+    /// The machine, e.g. found by the serial number in its QR code. Leave it out for a problem in
+    /// a public space, which needs a `category` and a location instead
+    pub machine_id: Option<Uuid>,
     /// May be empty when the incident was reported by voice
     #[serde(default)]
     pub description: String,
-    pub severity: IncidentSeverity,
-    /// Send latitude and longitude together, or neither
+    /// Required from staff. Ignored from citizens: support staff set it when they triage
+    pub severity: Option<IncidentSeverity>,
+    /// Only for a problem in a public space, and required then
+    pub category: Option<IncidentCategory>,
+    /// Where it is, as the reporter would describe it, e.g. a street and number
+    pub address: Option<String>,
+    /// Send latitude and longitude together, or neither. Required for a problem in a public
+    /// space: it decides which public entity the report goes to
     pub latitude: Option<f64>,
     pub longitude: Option<f64>,
     pub accuracy_m: Option<f32>,
@@ -80,8 +89,11 @@ pub struct IncidentUpdateInput {
     /// the technician it's assigned to, can change the status
     pub new_status: Option<IncidentStatus>,
     /// Technician to hand the incident to, replacing any previous one. Only support staff can
-    /// assign, and only to a `tecnico` of the manufacturer handling the incident
+    /// assign, and only to a `tecnico` of the organization handling the incident
     pub assigned_to: Option<Uuid>,
+    /// Sets the severity, e.g. when triaging a citizen's report. Only the support staff of the
+    /// organization handling it
+    pub new_severity: Option<IncidentSeverity>,
 }
 
 /// GET by id
@@ -102,7 +114,7 @@ pub async fn fetch_incident_by_id(
     Path(id): Path<Uuid>,
 ) -> Result<Json<Incident>> {
     ensure_incident_access(&state.db, &user, id).await?;
-    let incident = load_incident(&state.db, id).await?.ok_or(Error::NotFound)?;
+    let incident = load_incident(&state.db, &user, id).await?.ok_or(Error::NotFound)?;
     Ok(Json(incident))
 }
 
@@ -143,18 +155,18 @@ pub async fn fetch_incidents(
            JOIN users u ON u.id = i.author_id
            LEFT JOIN users assignee ON assignee.id = i.assigned_to
           WHERE ",
-        incident_scope!(),
-        " AND ($4::incident_status IS NULL OR i.status = $4)
-            AND ($5::incident_severity IS NULL OR i.severity = $5)
-            AND ($6::uuid IS NULL OR i.machine_id = $6)
-            AND ($7::uuid IS NULL OR i.assigned_to = $7)
-            AND ($8::timestamptz IS NULL OR (i.updated_at, i.id) > ($8, $9::uuid))
+        incident_scope!(),        " AND ($5::incident_status IS NULL OR i.status = $5)
+            AND ($6::incident_severity IS NULL OR i.severity = $6)
+            AND ($7::uuid IS NULL OR i.machine_id = $7)
+            AND ($8::uuid IS NULL OR i.assigned_to = $8)
+            AND ($9::timestamptz IS NULL OR (i.updated_at, i.id) > ($9, $10::uuid))
           ORDER BY i.updated_at, i.id
-          LIMIT $10"
+          LIMIT $11"
     ))
     .bind(scope.client())
     .bind(scope.manufacturer())
     .bind(scope.technician())
+    .bind(scope.citizen())
     .bind(params.status)
     .bind(params.severity)
     .bind(params.machine_id)
@@ -167,7 +179,7 @@ pub async fn fetch_incidents(
 
     let has_more = items.len() as i64 > limit;
     items.truncate(limit as usize);
-    load_children(&state.db, &mut items).await?;
+    load_children(&state.db, &user, &mut items).await?;
 
     let next_cursor = items
         .last()
@@ -183,6 +195,11 @@ pub async fn fetch_incidents(
 
 /// PUT, creates the incident with the client's id, safe to retry. Sending it again later
 /// edits the descriptive fields, which only the author can do.
+///
+/// With a `machine_id`, the incident goes to the support staff of the machine's manufacturer.
+/// Without one it's a problem in a public space: it needs a `category` and a location, and goes
+/// to the public entity whose area contains the location (the citizen's report) or to the
+/// caller's own public entity (its staff).
 #[utoipa::path(
     put,
     path = "/incidents/{id}",
@@ -192,7 +209,7 @@ pub async fn fetch_incidents(
     responses(
         (status = 201, description = "Created", body = Incident),
         (status = 200, description = "Already existed, edits applied", body = Incident),
-        (status = 400, description = "Unknown machine or invalid fields", body = ErrorBody),
+        (status = 400, description = "Unknown machine, invalid fields, no severity from staff, or no public entity covers the location", body = ErrorBody),
         (status = 404, description = "Already exists, but the caller can't see it", body = ErrorBody),
         (status = 403, description = "Not the author", body = ErrorBody),
         (status = 409, description = "machine_id differs from the stored incident", body = ErrorBody),
@@ -210,25 +227,49 @@ pub async fn create_incident(
             "latitude and longitude must be sent together".into(),
         ));
     }
+    // citizens report, support staff triage: a citizen's report has no severity until then
+    let severity = match (user.is_citizen(), input.severity) {
+        (true, _) => None,
+        (false, Some(severity)) => Some(severity),
+        (false, None) => return Err(Error::BadRequest("severity is required".into())),
+    };
+    let address = input
+        .address
+        .as_deref()
+        .map(str::trim)
+        .filter(|address| !address.is_empty());
 
-    // the incident goes to whoever made the machine
-    let scope = user.scope();
-    let (organization_id, handled_by): (Uuid, Uuid) = sqlx::query_as(concat!(
-        "SELECT m.organization_id, m.manufacturer_id FROM machines m WHERE m.id = $3 AND ",
-        machine_scope!()
-    ))
-    .bind(scope.client())
-    .bind(scope.manufacturer())
-    .bind(input.machine_id)
-    .fetch_optional(&state.db)
-    .await?
-    .ok_or_else(|| Error::BadRequest("unknown machine_id".into()))?;
+    let (organization_id, handled_by) = match (input.machine_id, input.category) {
+        (Some(_), Some(_)) => {
+            return Err(Error::BadRequest(
+                "category is only for problems in public spaces, without a machine_id".into(),
+            ));
+        }
+        // the incident goes to whoever made the machine
+        (Some(machine_id), None) => machine_owner_and_maker(&state.db, &user, machine_id).await?,
+        (None, Some(_)) => {
+            let (Some(latitude), Some(longitude)) = (input.latitude, input.longitude) else {
+                return Err(Error::BadRequest(
+                    "a problem in a public space needs a location".into(),
+                ));
+            };
+            // a public space belongs to the public entity, which also handles it
+            let entity = public_space_owner(&state.db, &user, latitude, longitude).await?;
+            (entity, entity)
+        }
+        (None, None) => {
+            return Err(Error::BadRequest(
+                "send a machine_id, or a category and a location for a problem in a public space"
+                    .into(),
+            ));
+        }
+    };
 
     let inserted = sqlx::query(
         "INSERT INTO incidents (id, organization_id, handled_by, machine_id, author_id,
-                                description, severity, latitude, longitude, accuracy_m,
-                                reported_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+                                description, severity, category, address, latitude, longitude,
+                                accuracy_m, reported_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
          ON CONFLICT (id) DO NOTHING",
     )
     .bind(id)
@@ -237,7 +278,9 @@ pub async fn create_incident(
     .bind(input.machine_id)
     .bind(user.id)
     .bind(&input.description)
-    .bind(input.severity)
+    .bind(severity)
+    .bind(input.category)
+    .bind(address)
     .bind(input.latitude)
     .bind(input.longitude)
     .bind(input.accuracy_m)
@@ -251,13 +294,13 @@ pub async fn create_incident(
         StatusCode::CREATED
     } else {
         // a retry, or an edit the author made after the first sync
-        ensure_incident_access(&state.db, &user, id).await?;
-        let (author_id, machine_id): (Uuid, Uuid) =
-            sqlx::query_as("SELECT author_id, machine_id FROM incidents WHERE id = $1")
+        let access = ensure_incident_access(&state.db, &user, id).await?;
+        let machine_id: Option<Uuid> =
+            sqlx::query_scalar("SELECT machine_id FROM incidents WHERE id = $1")
                 .bind(id)
                 .fetch_one(&state.db)
                 .await?;
-        if author_id != user.id {
+        if access.author_id != user.id {
             return Err(Error::Forbidden(
                 "only the author can edit an incident".into(),
             ));
@@ -267,18 +310,21 @@ pub async fn create_incident(
         }
 
         // only write when something changed, so a plain retry doesn't bump updated_at and
-        // push the incident to every other device again
+        // push the incident to every other device again. A citizen sends no severity, which
+        // keeps the one triage set. The public entity stays the one picked at creation.
         sqlx::query(
             "UPDATE incidents
-                SET description = $2, severity = $3, latitude = $4, longitude = $5,
-                    accuracy_m = $6
+                SET description = $2, severity = COALESCE($3, severity), category = $4,
+                    address = $5, latitude = $6, longitude = $7, accuracy_m = $8
               WHERE id = $1
-                AND (description, severity, latitude, longitude, accuracy_m)
-                    IS DISTINCT FROM ($2, $3, $4, $5, $6)",
+                AND (description, severity, category, address, latitude, longitude, accuracy_m)
+                    IS DISTINCT FROM ($2, COALESCE($3, severity), $4, $5, $6, $7, $8)",
         )
         .bind(id)
         .bind(&input.description)
-        .bind(input.severity)
+        .bind(severity)
+        .bind(input.category)
+        .bind(address)
         .bind(input.latitude)
         .bind(input.longitude)
         .bind(input.accuracy_m)
@@ -288,8 +334,78 @@ pub async fn create_incident(
         StatusCode::OK
     };
 
-    let incident = load_incident(&state.db, id).await?.ok_or(Error::NotFound)?;
+    let incident = load_incident(&state.db, &user, id)
+        .await?
+        .ok_or(Error::NotFound)?;
     Ok((status, Json(incident)))
+}
+
+/// PUT, «também me afeta»: a citizen backs an incident someone else already reported, instead
+/// of reporting it again. Safe to repeat. Returns the incident with the new count.
+#[utoipa::path(
+    put,
+    path = "/incidents/{id}/support",
+    tag = "incidents",
+    params(("id" = Uuid, Path)),
+    responses(
+        (status = 200, body = Incident),
+        (status = 400, description = "The caller reported it", body = ErrorBody),
+        (status = 403, description = "Not a citizen", body = ErrorBody),
+        (status = 404, body = ErrorBody),
+    ),
+    security(("bearer" = [])),
+)]
+pub async fn support_incident(
+    State(state): State<Arc<AppState>>,
+    Extension(user): Extension<CurrentUser>,
+    Path(id): Path<Uuid>,
+) -> Result<Json<Incident>> {
+    ensure_supporter(&state.db, &user, id).await?;
+    sqlx::query(
+        "INSERT INTO incident_supports (incident_id, user_id) VALUES ($1, $2)
+         ON CONFLICT DO NOTHING",
+    )
+    .bind(id)
+    .bind(user.id)
+    .execute(&state.db)
+    .await?;
+
+    let incident = load_incident(&state.db, &user, id)
+        .await?
+        .ok_or(Error::NotFound)?;
+    Ok(Json(incident))
+}
+
+/// DELETE, withdraws the caller's «também me afeta». Safe to repeat.
+#[utoipa::path(
+    delete,
+    path = "/incidents/{id}/support",
+    tag = "incidents",
+    params(("id" = Uuid, Path)),
+    responses(
+        (status = 200, body = Incident),
+        (status = 400, description = "The caller reported it", body = ErrorBody),
+        (status = 403, description = "Not a citizen", body = ErrorBody),
+        (status = 404, body = ErrorBody),
+    ),
+    security(("bearer" = [])),
+)]
+pub async fn withdraw_support(
+    State(state): State<Arc<AppState>>,
+    Extension(user): Extension<CurrentUser>,
+    Path(id): Path<Uuid>,
+) -> Result<Json<Incident>> {
+    ensure_supporter(&state.db, &user, id).await?;
+    sqlx::query("DELETE FROM incident_supports WHERE incident_id = $1 AND user_id = $2")
+        .bind(id)
+        .bind(user.id)
+        .execute(&state.db)
+        .await?;
+
+    let incident = load_incident(&state.db, &user, id)
+        .await?
+        .ok_or(Error::NotFound)?;
+    Ok(Json(incident))
 }
 
 /// PUT, uploads one file as the request body. The id is generated by the client, re-sending
@@ -313,6 +429,7 @@ pub async fn create_incident(
     responses(
         (status = 201, description = "Stored", body = Attachment),
         (status = 200, description = "Already stored", body = Attachment),
+        (status = 403, description = "A citizen adding to someone else's report", body = ErrorBody),
         (status = 404, description = "Incident not synced yet, retry after it is", body = ErrorBody),
         (status = 409, description = "attachment_id already used by another incident", body = ErrorBody),
         (status = 413, description = "File larger than the server's max_upload_bytes"),
@@ -337,7 +454,13 @@ pub async fn add_attachment(
         Error::UnsupportedMediaType("Content-Type must be image/*, audio/* or video/*".into())
     })?;
 
-    ensure_incident_access(&state.db, &user, id).await?;
+    let access = ensure_incident_access(&state.db, &user, id).await?;
+    // citizens see every public incident, but only add files to their own reports
+    if user.is_citizen() && access.author_id != user.id {
+        return Err(Error::Forbidden(
+            "citizens only add files to their own reports".into(),
+        ));
+    }
 
     if let Some(existing) = fetch_attachment_row(&state.db, attachment_id).await? {
         return existing_attachment(existing, id);
@@ -388,8 +511,8 @@ pub async fn add_attachment(
     responses(
         (status = 201, description = "Appended", body = Incident),
         (status = 200, description = "Already appended (retry with the same id)", body = Incident),
-        (status = 400, description = "Nothing to append, or assigned_to isn't a technician of the manufacturer handling it", body = ErrorBody),
-        (status = 403, description = "Status change by someone other than its support staff or assigned technician, or assignment by someone other than its support staff", body = ErrorBody),
+        (status = 400, description = "Nothing to append, or assigned_to isn't a technician of the organization handling it", body = ErrorBody),
+        (status = 403, description = "Status change by someone other than its support staff or assigned technician, assignment or severity by someone other than its support staff, or a citizen writing on someone else's report", body = ErrorBody),
         (status = 404, body = ErrorBody),
         (status = 409, description = "Update id already used by another incident", body = ErrorBody),
     ),
@@ -405,34 +528,51 @@ pub async fn update_incident(
         .message
         .map(|message| message.trim().to_string())
         .filter(|message| !message.is_empty());
-    if message.is_none() && input.new_status.is_none() && input.assigned_to.is_none() {
+    if message.is_none()
+        && input.new_status.is_none()
+        && input.assigned_to.is_none()
+        && input.new_severity.is_none()
+    {
         return Err(Error::BadRequest(
-            "send a message, a new_status and/or an assigned_to".into(),
+            "send a message, a new_status, an assigned_to and/or a new_severity".into(),
         ));
     }
 
-    // support staff only see incidents their own manufacturer handles
     let access = ensure_incident_access(&state.db, &user, id).await?;
+    // a citizen sees every public incident, but only writes on their own reports
+    if user.is_citizen() && access.author_id != user.id {
+        return Err(Error::Forbidden(
+            "citizens only add messages to their own reports".into(),
+        ));
+    }
+    // a public entity's staff also see the incidents on its equipment, but its manufacturer
+    // handles those
+    let handles = user.handles(access.handled_by);
     let assigned_technician = user.role == UserRole::Tecnico && access.assigned_to == Some(user.id);
-    if input.new_status.is_some() && !(user.is_support() || assigned_technician) {
+    if input.new_status.is_some() && !(handles || assigned_technician) {
         return Err(Error::Forbidden(
             "only support staff or the assigned technician can change the status".into(),
         ));
     }
-    if input.assigned_to.is_some() && !user.is_support() {
+    if input.assigned_to.is_some() && !handles {
         return Err(Error::Forbidden(
             "only support staff can assign a technician".into(),
+        ));
+    }
+    if input.new_severity.is_some() && !handles {
+        return Err(Error::Forbidden(
+            "only support staff can set the severity".into(),
         ));
     }
     if let Some(technician_id) = input.assigned_to {
         ensure_assignable(&state.db, technician_id, access.handled_by).await?;
     }
 
-    // the status and the assignee are applied by the incident_updates_after_insert trigger
+    // the status, assignee and severity are applied by the incident_updates_after_insert trigger
     let inserted = sqlx::query(
         "INSERT INTO incident_updates (id, incident_id, author_id, message, new_status,
-                                       assigned_to)
-         VALUES (COALESCE($1, gen_random_uuid()), $2, $3, $4, $5, $6)
+                                       assigned_to, new_severity)
+         VALUES (COALESCE($1, gen_random_uuid()), $2, $3, $4, $5, $6, $7)
          ON CONFLICT (id) DO NOTHING",
     )
     .bind(input.id)
@@ -441,6 +581,7 @@ pub async fn update_incident(
     .bind(message)
     .bind(input.new_status)
     .bind(input.assigned_to)
+    .bind(input.new_severity)
     .execute(&state.db)
     .await?
     .rows_affected()
@@ -462,13 +603,16 @@ pub async fn update_incident(
         StatusCode::OK
     };
 
-    let incident = load_incident(&state.db, id).await?.ok_or(Error::NotFound)?;
+    let incident = load_incident(&state.db, &user, id)
+        .await?
+        .ok_or(Error::NotFound)?;
     Ok((status, Json(incident)))
 }
 
-/// Who handles an incident the caller can see.
+/// Who reported and who handles an incident the caller can see.
 #[derive(sqlx::FromRow)]
 struct IncidentAccess {
+    author_id: Uuid,
     handled_by: Uuid,
     assigned_to: Option<Uuid>,
 }
@@ -481,19 +625,20 @@ async fn ensure_incident_access(
 ) -> Result<IncidentAccess> {
     let scope = user.scope();
     sqlx::query_as::<_, IncidentAccess>(concat!(
-        "SELECT i.handled_by, i.assigned_to FROM incidents i WHERE i.id = $4 AND ",
+        "SELECT i.author_id, i.handled_by, i.assigned_to FROM incidents i WHERE i.id = $5 AND ",
         incident_scope!()
     ))
     .bind(scope.client())
     .bind(scope.manufacturer())
     .bind(scope.technician())
+    .bind(scope.citizen())
     .bind(id)
     .fetch_optional(db)
     .await?
     .ok_or(Error::NotFound)
 }
 
-/// Incidents go to the technicians of the manufacturer handling them.
+/// Incidents go to the technicians of the organization handling them.
 async fn ensure_assignable(db: &PgPool, technician_id: Uuid, handled_by: Uuid) -> Result<()> {
     let assignable: bool = sqlx::query_scalar(
         "SELECT EXISTS (
@@ -506,8 +651,83 @@ async fn ensure_assignable(db: &PgPool, technician_id: Uuid, handled_by: Uuid) -
     .await?;
     if !assignable {
         return Err(Error::BadRequest(
-            "assigned_to must be a technician of the manufacturer handling this incident".into(),
+            "assigned_to must be a technician of the organization handling this incident".into(),
         ));
+    }
+    Ok(())
+}
+
+/// The owner and the manufacturer of a machine the caller can see.
+async fn machine_owner_and_maker(
+    db: &PgPool,
+    user: &CurrentUser,
+    machine_id: Uuid,
+) -> Result<(Uuid, Uuid)> {
+    let scope = user.scope();
+    sqlx::query_as(concat!(
+        "SELECT m.organization_id, m.manufacturer_id FROM machines m WHERE m.id = $4 AND ",
+        machine_scope!()
+    ))
+    .bind(scope.client())
+    .bind(scope.manufacturer())
+    .bind(scope.citizen())
+    .bind(machine_id)
+    .fetch_optional(db)
+    .await?
+    .ok_or_else(|| Error::BadRequest("unknown machine_id".into()))
+}
+
+/// The public entity a problem in a public space goes to. For a citizen, the one whose area
+/// contains the location, the nearest centre if areas overlap; the app does the same sum to show
+/// it before sending. For a public entity's staff, their own. Nobody else reports those.
+async fn public_space_owner(
+    db: &PgPool,
+    user: &CurrentUser,
+    latitude: f64,
+    longitude: f64,
+) -> Result<Uuid> {
+    if !user.is_citizen() {
+        return match user.organization()? {
+            (id, OrganizationKind::EntidadePublica) => Ok(id),
+            _ => Err(Error::BadRequest(
+                "machine_id is required: only citizens and public entities report problems in \
+                 public spaces"
+                    .into(),
+            )),
+        };
+    }
+
+    // great-circle distance (haversine) in km, least() guards asin() against rounding above 1
+    sqlx::query_scalar(
+        "SELECT id
+           FROM (SELECT id, area_radius_km,
+                        2 * 6371 * asin(least(1, sqrt(
+                            power(sin(radians(area_latitude - $1) / 2), 2)
+                            + cos(radians($1)) * cos(radians(area_latitude))
+                              * power(sin(radians(area_longitude - $2) / 2), 2)))) AS distance_km
+                   FROM organizations
+                  WHERE kind = 'entidade_publica') AS entities
+          WHERE distance_km <= area_radius_km
+          ORDER BY distance_km
+          LIMIT 1",
+    )
+    .bind(latitude)
+    .bind(longitude)
+    .fetch_optional(db)
+    .await?
+    .ok_or_else(|| Error::BadRequest("no public entity covers that location".into()))
+}
+
+/// Only citizens back incidents, ones they can see and didn't report themselves.
+async fn ensure_supporter(db: &PgPool, user: &CurrentUser, id: Uuid) -> Result<()> {
+    if !user.is_citizen() {
+        return Err(Error::Forbidden(
+            "only citizens say an incident affects them too".into(),
+        ));
+    }
+    let access = ensure_incident_access(db, user, id).await?;
+    if access.author_id == user.id {
+        return Err(Error::BadRequest("you reported this incident".into()));
     }
     Ok(())
 }
@@ -535,8 +755,8 @@ fn existing_attachment(
     Ok((StatusCode::OK, Json(attachment)))
 }
 
-/// One incident with its attachments and history.
-async fn load_incident(db: &PgPool, id: Uuid) -> Result<Option<Incident>> {
+/// One incident with its attachments and history, as `viewer` may see it.
+async fn load_incident(db: &PgPool, viewer: &CurrentUser, id: Uuid) -> Result<Option<Incident>> {
     let incident = sqlx::query_as::<_, Incident>(concat!(
         "SELECT ",
         incident_columns!(),
@@ -553,13 +773,15 @@ async fn load_incident(db: &PgPool, id: Uuid) -> Result<Option<Incident>> {
         return Ok(None);
     };
     let mut incidents = [incident];
-    load_children(db, &mut incidents).await?;
+    load_children(db, viewer, &mut incidents).await?;
     let [incident] = incidents;
     Ok(Some(incident))
 }
 
-/// Fills in attachments and updates with one query each, whatever the number of incidents.
-async fn load_children(db: &PgPool, incidents: &mut [Incident]) -> Result<()> {
+/// Fills in attachments, updates and supports with one query each, whatever the number of
+/// incidents. A citizen looking at someone else's report doesn't get who reported it or its
+/// history, only what's needed to recognise the problem: description, photos, place, status.
+async fn load_children(db: &PgPool, viewer: &CurrentUser, incidents: &mut [Incident]) -> Result<()> {
     if incidents.is_empty() {
         return Ok(());
     }
@@ -577,7 +799,8 @@ async fn load_children(db: &PgPool, incidents: &mut [Incident]) -> Result<()> {
 
     let updates = sqlx::query_as::<_, IncidentUpdate>(
         "SELECT iu.id, iu.incident_id, iu.author_id, u.name AS author_name, iu.message,
-                iu.new_status, iu.assigned_to, assignee.name AS assigned_to_name, iu.created_at
+                iu.new_status, iu.new_severity, iu.assigned_to, assignee.name AS assigned_to_name,
+                iu.created_at
            FROM incident_updates iu
            JOIN users u ON u.id = iu.author_id
            LEFT JOIN users assignee ON assignee.id = iu.assigned_to
@@ -585,6 +808,17 @@ async fn load_children(db: &PgPool, incidents: &mut [Incident]) -> Result<()> {
           ORDER BY iu.created_at, iu.id",
     )
     .bind(&ids)
+    .fetch_all(db)
+    .await?;
+
+    let supports: Vec<(Uuid, i64, bool)> = sqlx::query_as(
+        "SELECT incident_id, count(*), bool_or(user_id = $2)
+           FROM incident_supports
+          WHERE incident_id = ANY($1)
+          GROUP BY incident_id",
+    )
+    .bind(&ids)
+    .bind(viewer.id)
     .fetch_all(db)
     .await?;
 
@@ -600,6 +834,21 @@ async fn load_children(db: &PgPool, incidents: &mut [Incident]) -> Result<()> {
     for update in updates {
         if let Some(incident) = by_id.get_mut(&update.incident_id) {
             incident.updates.push(update);
+        }
+    }
+    for (incident_id, count, supported_by_me) in supports {
+        if let Some(incident) = by_id.get_mut(&incident_id) {
+            incident.supports = count;
+            incident.supported_by_me = supported_by_me;
+        }
+    }
+    if viewer.is_citizen() {
+        for incident in by_id.into_values() {
+            if incident.author_id != Some(viewer.id) {
+                incident.author_id = None;
+                incident.author_name = None;
+                incident.updates.clear();
+            }
         }
     }
     Ok(())

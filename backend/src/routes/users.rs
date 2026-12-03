@@ -37,7 +37,8 @@ pub struct PasswordChange {
     pub new_password: String,
 }
 
-/// The people in the caller's organization, e.g. for a gestor's team screen.
+/// The people in the caller's organization, e.g. for a gestor's team screen. A citizen, who
+/// belongs to none, only gets themselves.
 #[utoipa::path(
     get,
     path = "/users",
@@ -52,9 +53,12 @@ pub async fn fetch_users(
     let users = sqlx::query_as::<_, User>(concat!(
         "SELECT ",
         user_columns!(),
-        " FROM users u WHERE u.organization_id = $1 ORDER BY u.name"
+        " FROM users u
+          WHERE ($1::uuid IS NULL AND u.id = $2) OR u.organization_id = $1
+          ORDER BY u.name"
     ))
     .bind(user.organization_id)
+    .bind(user.id)
     .fetch_all(&state.db)
     .await?;
 
@@ -81,7 +85,8 @@ pub async fn create_user(
     Extension(user): Extension<CurrentUser>,
     Json(input): Json<MemberInput>,
 ) -> Result<(StatusCode, Json<CreatedMember>)> {
-    if !input.role.belongs_to(user.organization_kind) {
+    let (organization_id, organization_kind) = user.organization()?;
+    if !input.role.belongs_to(organization_kind) {
         return Err(Error::BadRequest(
             "your organization doesn't have that role".into(),
         ));
@@ -94,8 +99,8 @@ pub async fn create_user(
 
     let member = insert_member(
         &state.db,
-        user.organization_id,
-        user.organization_kind,
+        organization_id,
+        organization_kind,
         &input.name,
         &input.email,
         input.role,
@@ -219,14 +224,14 @@ pub(crate) async fn insert_member(
 }
 
 /// argon2 is deliberately slow and would stall the runtime.
-async fn hash_in_background(password: String) -> Result<String> {
+pub(crate) async fn hash_in_background(password: String) -> Result<String> {
     tokio::task::spawn_blocking(move || hash_password(&password))
         .await
         .map_err(|e| Error::Internal(e.to_string()))?
 }
 
 /// Just enough to catch typos, there's no email verification.
-fn valid_email(email: &str) -> bool {
+pub(crate) fn valid_email(email: &str) -> bool {
     !email.contains(char::is_whitespace)
         && email.split_once('@').is_some_and(|(local, domain)| {
             !local.is_empty() && !domain.contains('@') && domain.contains('.')
