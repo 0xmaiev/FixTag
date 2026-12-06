@@ -19,19 +19,22 @@ import com.example.fixtag.FixTag
 import com.example.fixtag.R
 import com.example.fixtag.data.model.Organization
 import com.example.fixtag.ui.ItemViewModelFactory
+import com.example.fixtag.ui.MACHINE_ID_KEY
 import com.example.fixtag.ui.ORGANIZATION_ID_KEY
 import com.example.fixtag.ui.SELECT_ORGANIZATION_REQUEST_KEY
 import com.example.fixtag.ui.adapters.OrganizationSelectAdapter
 import com.example.fixtag.ui.viewmodels.OrganizationsViewModel
 import kotlinx.coroutines.launch
+import kotlin.uuid.Uuid
+import kotlin.uuid.Uuid.Companion.parse
 
 // A dialog-based list with single item selection.
-class OrganizationSelectDialogFragment(
-    private val initialSelection: Organization?
-) : DialogFragment() {
+class OrganizationSelectDialogFragment() : DialogFragment() {
 
     companion object {
-        fun newInstance() = OrganizationSelectDialogFragment
+        fun newInstance(initialSelection: Organization?) = OrganizationSelectDialogFragment().apply {
+            arguments = Bundle().apply { putString(ORGANIZATION_ID_KEY, initialSelection?.id?.toString()) }
+        }
     }
 
     private val viewModel: OrganizationsViewModel by viewModels {
@@ -53,7 +56,7 @@ class OrganizationSelectDialogFragment(
             bundle.putString(ORGANIZATION_ID_KEY, organization?.id.toString())
             setFragmentResult(SELECT_ORGANIZATION_REQUEST_KEY, bundle)
         }
-        adapter.setInitialSelection(initialSelection?.id)
+        adapter.setInitialSelection(arguments?.getString(ORGANIZATION_ID_KEY)?.let(Uuid::parse))
 
         // allow canceling by pressing back button
         setCancelable(true)

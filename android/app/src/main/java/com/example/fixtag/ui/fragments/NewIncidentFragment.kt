@@ -82,7 +82,7 @@ class NewIncidentFragment : Fragment() {
         }
 
     private val locationPermission = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted ->
-        if (granted.all { kv -> kv.value }) grabLocation() else permissionDenied(R.string.location_permission_needed)
+        if (granted.values.any { it }) grabLocation() else permissionDenied(R.string.location_permission_needed)
     }
     private val cameraPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) capturePhoto() else permissionDenied(R.string.camera_permission_needed)
@@ -194,7 +194,7 @@ class NewIncidentFragment : Fragment() {
         // select associated machine
         selectMachine.setOnClickListener {
             // shown as this fragment's child, so the result comes back here
-            MachineSelectDialogFragment(viewModel.machine.value).show(childFragmentManager,
+            MachineSelectDialogFragment.newInstance(viewModel.machine.value).show(childFragmentManager,
                 SELECT_MACHINE_REQUEST_KEY
             )
         }
@@ -352,7 +352,7 @@ class NewIncidentFragment : Fragment() {
         if (ContextCompat.checkSelfPermission(context,
                 Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED &&
             ContextCompat.checkSelfPermission(context,
-                Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ) {
+                Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED ) {
 
             val locationRequest = CurrentLocationRequest.Builder()
                 .setPriority(Priority.PRIORITY_HIGH_ACCURACY) // Request precise GPS coordinates
@@ -363,8 +363,11 @@ class NewIncidentFragment : Fragment() {
                 Log.d("NewIncidentFragment", "Error getting location: $res")
                 Toast.makeText(context, R.string.failed_to_get_location, Toast.LENGTH_SHORT).show()
             }
-            locationTask?.addOnSuccessListener { res ->
-                Log.d("NewIncidentFragment", "Got location lat: ${res.latitude} long: ${res.longitude}")
+            locationTask?.addOnSuccessListener { res: Location? ->
+                if (res == null) {
+                    Toast.makeText(context, R.string.failed_to_get_location, Toast.LENGTH_SHORT).show()
+                    return@addOnSuccessListener
+                }
                 viewModel.setGeolocationInfo(res.latitude, res.longitude, res.accuracy)
             }
         }

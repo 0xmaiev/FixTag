@@ -22,6 +22,7 @@ import com.example.fixtag.data.model.Auth
 import com.example.fixtag.data.model.ClientManufacturerLink
 import com.example.fixtag.data.model.Incident
 import com.example.fixtag.data.model.IncidentAndMachine
+import com.example.fixtag.data.model.IncidentSupport
 import com.example.fixtag.data.model.IncidentUpdate
 import com.example.fixtag.data.model.Machine
 import com.example.fixtag.data.model.MachineWithStats
@@ -129,6 +130,8 @@ class Repository(
     // demo variant: choosing a profile is the whole login
     suspend fun loginDemo(userId: Uuid): User {
         seedDemoData()
+        // each incident's «também me afeta» count, and whether this profile is in it
+        db.getIncidentSupportDao().refreshCounts(userId)
         session.edit { it[currentUserId] = userId.toString() }
         return checkNotNull(db.getUserDao().get(userId)).also { user = it }
     }
@@ -144,12 +147,20 @@ class Repository(
             db.getMachineDao().upsertAll(DemoSeed.machines(now))
             db.getIncidentDao().upsertAll(DemoSeed.incidents(now))
             db.getIncidentUpdateDao().upsertAll(DemoSeed.incidentUpdates(now))
+            db.getIncidentSupportDao().upsertAll(DemoSeed.supports)
         }
     }
 
     suspend fun logout() {
-        if (BuildConfig.OFFLINE_DEMO) session.edit { it.remove(currentUserId) }
-        else db.getAuthDao().clear()    // otherwise the next launch restores the session again
+        if (BuildConfig.OFFLINE_DEMO) {
+            session.edit { it.remove(currentUserId) }
+        } else {
+            syncScheduler.cancelSync()
+            withContext(Dispatchers.IO) {        // clearAllTables refuses the main thread
+                db.clearAllTables()              // auth and sync_state too
+                attachmentsDir.listFiles()?.forEach { it.deleteRecursively() }
+            }
+        }
         user = null
     }
 
@@ -542,7 +553,10 @@ class Repository(
                         )
                         throw HttpException(response)
                     } // the worker retries with backoff
-                    else -> attachment.syncStatus = SyncStatus.Failed       // 400, 413 too large, 415 wrong type
+                    else -> {
+                        attachment.syncStatus = SyncStatus.Failed       // 400, 413 too large, 415 wrong type
+                        updateList.add(attachment)
+                    }
                 }
             } else {
                 // file does not exist so delete
@@ -659,15 +673,15 @@ class Repository(
     }
 
     // «também me afeta». Online only, so the server counts each citizen once; the answer brings
-    // the new count. The demo phone counts it itself
+    // the new count. The demo phone keeps who backs what itself, so each profile sees its own
     suspend fun setSupport(incidentId: Uuid, supported: Boolean): Boolean {
         if (BuildConfig.OFFLINE_DEMO) {
+            val me = checkNotNull(user).id
+            val supportDao = db.getIncidentSupportDao()
             db.withTransaction {
-                val incident = db.getIncidentDao().get(incidentId) ?: return@withTransaction
-                if (incident.supportedByMe != supported) db.getIncidentDao().upsert(incident.copy(
-                    supports = incident.supports + if (supported) 1 else -1,
-                    supportedByMe = supported,
-                ))
+                val support = IncidentSupport(incidentId, me)
+                if (supported) supportDao.upsert(support) else supportDao.delete(support)
+                supportDao.refreshCounts(me)
             }
             return true
         }
@@ -833,6 +847,8 @@ class Repository(
             files = attachments.mapNotNull { it.path }
             db.getAttachmentDao().deleteAll(attachments)  // children first, for the foreign keys
             db.getIncidentUpdateDao().deleteByIncident(id)
+            // on the demo phone another profile may have backed it already
+            db.getIncidentSupportDao().deleteByIncident(id)
             db.getIncidentDao().delete(incident)
             DeleteResult.Deleted
         }

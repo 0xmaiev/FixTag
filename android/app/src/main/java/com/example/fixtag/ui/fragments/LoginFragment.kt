@@ -61,6 +61,11 @@ class LoginFragment : Fragment(R.layout.fragment_login) {
             demoManufacturer = view.findViewById(R.id.demoManufacturer)
             demoClient.setOnClickListener { pickDemoProfile(OrganizationKind.Cliente) }
             demoManufacturer.setOnClickListener { pickDemoProfile(OrganizationKind.Fabricante) }
+            view.findViewById<Button>(R.id.demoPublicEntity).setOnClickListener {
+                pickDemoProfile(OrganizationKind.EntidadePublica)
+            }
+            // citizens belong to no organization
+            view.findViewById<Button>(R.id.demoCitizen).setOnClickListener { pickDemoProfile(null) }
         }
 
         username = view.findViewById(R.id.etEmail)
@@ -130,12 +135,14 @@ class LoginFragment : Fragment(R.layout.fragment_login) {
         }
     }
 
-    // every person in the demo seed on one side: client staff, or manufacturer staff
-    private fun pickDemoProfile(kind: OrganizationKind) {
+    // every person in the demo seed on one side: client staff, manufacturer staff, a public
+    // entity's staff, or the citizens (no kind: they belong to no organization)
+    private fun pickDemoProfile(kind: OrganizationKind?) {
         val organizations = DemoSeed.organizations(Clock.System.now()).associate { it.id to it.name }
         val profiles = DemoSeed.users.filter { it.organizationKind == kind }
-        val labels = profiles.map {
-            "${it.name} · ${getString(it.role.label())}\n${organizations[it.organizationId]}"
+        val labels = profiles.map { profile ->
+            val organization = organizations[profile.organizationId]?.let { "\n$it" }.orEmpty()
+            "${profile.name} · ${getString(profile.role.label())}$organization"
         }
         MaterialAlertDialogBuilder(requireContext())
             .setTitle(R.string.demo_pick_profile)

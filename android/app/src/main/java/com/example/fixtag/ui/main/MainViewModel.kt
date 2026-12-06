@@ -7,6 +7,7 @@ import com.example.fixtag.data.Repository
 import com.example.fixtag.data.SyncScheduler
 import com.example.fixtag.data.model.User
 import com.example.fixtag.data.model.UserRole
+import com.example.fixtag.data.model.isCitizen
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -26,6 +27,7 @@ class MainViewModel(
         object GoToLogin : NavigationState()
         object GoToMachines : NavigationState()
         object GoToIncidents : NavigationState()
+        object GoToMap : NavigationState()
     }
 
     private val _navigationState = MutableStateFlow<NavigationState>(NavigationState.Loading)
@@ -70,6 +72,9 @@ class MainViewModel(
                 // operators route to machines view
                 if (user.role == UserRole.Operador) {
                     _navigationState.value = NavigationState.GoToMachines
+                } else if (user.isCitizen) {
+                    // what's already reported around them, before they report something new
+                    _navigationState.value = NavigationState.GoToMap
                 } else {
                     // technicians and assistance route to incidents view
                     _navigationState.value = NavigationState.GoToIncidents

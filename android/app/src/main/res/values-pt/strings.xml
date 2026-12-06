@@ -1,9 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
 
-    <string name="app_desc">Assistência técnica de máquinas industriais</string>
+    <string name="app_desc">Avarias em equipamentos e espaços públicos</string>
     <string name="demo_login_operator">Cliente</string>
     <string name="demo_login_assistance">Fabricante</string>
+    <string name="demo_login_public_entity">Entidade pública</string>
+    <string name="demo_login_citizen">Cidadão</string>
     <string name="location_permission_needed">Permissão de localização é necessária.</string>
     <string name="camera_permission_needed">Permissão da câmara é necessária.</string>
     <string name="mic_permission_needed">Permissão do microfone é necessária.</string>
@@ -203,4 +205,23 @@
     </plurals>
     <string name="support_failed">Sem ligação ao servidor. Tente de novo.</string>
     <string name="update_severity">Gravidade: %s</string>
+
+    <!-- Mapa -->
+    <string name="map_fragment_title">Mapa</string>
+    <string name="map_filter_open">Em aberto</string>
+    <string name="map_filter_unassigned">Sem técnico</string>
+    <plurals name="map_without_location">
+        <item quantity="one">%d sem localização · ver lista</item>
+        <item quantity="many">%d sem localização · ver lista</item>
+        <item quantity="other">%d sem localização · ver lista</item>
+    </plurals>
+    <plurals name="map_incidents_here">
+        <item quantity="one">%d ocorrência neste local</item>
+        <item quantity="many">%d ocorrências neste local</item>
+        <item quantity="other">%d ocorrências neste local</item>
+    </plurals>
+    <string name="map_offline">Sem ligação: o mapa não carregou. Os marcadores ficam sobre um fundo liso.</string>
+    <string name="map_details">Ver detalhe</string>
+    <string name="map_navigate">Navegar</string>
+    <string name="map_no_navigation_app">Não há nenhuma app de navegação neste telemóvel</string>
 </resources>

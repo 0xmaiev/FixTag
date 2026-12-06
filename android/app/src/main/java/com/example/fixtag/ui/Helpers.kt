@@ -18,6 +18,7 @@ import android.widget.ImageView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
+import androidx.annotation.ColorRes
 import androidx.annotation.StringRes
 import androidx.core.content.ContextCompat
 import androidx.core.view.isVisible
@@ -101,6 +102,30 @@ fun showSubject(data: IncidentAndMachine, title: TextView, subtitle: TextView) {
         subtitle.text = data.incident.address.orEmpty()
     }
     subtitle.isVisible = subtitle.text.isNotEmpty()
+}
+
+// the map's pin colours, as in the wireframe. Staff see the severity, in a darker grey than the
+// badge's until triaged, so it shows on the map
+@ColorRes
+fun IncidentSeverity?.pinColor(): Int = when (this) {
+    null -> R.color.untriaged_pin
+    IncidentSeverity.Low -> R.color.grey_blue
+    IncidentSeverity.Medium -> R.color.yellow
+    IncidentSeverity.Critical -> R.color.red
+}
+
+// citizens follow a report's status, so their pins and badges are coloured by it
+@ColorRes
+fun IncidentStatus.color(): Int = when (this) {
+    IncidentStatus.Received -> R.color.status_received
+    IncidentStatus.Analysis -> R.color.status_analysis
+    IncidentStatus.Resolved -> R.color.status_resolved
+}
+
+fun TextView.showStatus(status: IncidentStatus) {
+    setText(status.label())
+    setBackgroundColor(ContextCompat.getColor(context, status.color()))
+    setTextColor(ContextCompat.getColor(context, R.color.white))
 }
 
 fun Context.recentIncidentsText(count: Int): String =

@@ -6,6 +6,7 @@ import com.example.fixtag.data.Repository
 import com.example.fixtag.ui.fragments.LoginFragment
 import com.example.fixtag.ui.viewmodels.IncidentsViewModel
 import com.example.fixtag.ui.viewmodels.MachinesViewModel
+import com.example.fixtag.ui.viewmodels.MapViewModel
 import com.example.fixtag.ui.viewmodels.MembersViewModel
 import com.example.fixtag.ui.login.LoginViewModel
 import com.example.fixtag.ui.viewmodels.LoginFragmentViewModel
@@ -41,6 +42,9 @@ class AppViewModelFactory(private val repository: Repository) : ViewModelProvide
             }
             modelClass.isAssignableFrom(SignUpViewModel::class.java) -> {
                 SignUpViewModel(repository) as T
+            }
+            modelClass.isAssignableFrom(MapViewModel::class.java) -> {
+                MapViewModel(repository) as T
             }
             // Add any future ViewModels here if they also need the AppRepository
             else -> throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")

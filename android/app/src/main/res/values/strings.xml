@@ -3,9 +3,11 @@
     <string name="app_name" translatable="false">FixTag</string>
     <string name="app_ver" translatable="false">v0.1</string>
     <string name="app_logo" translatable="false">FixTag Logo</string>
-    <string name="app_desc">Technical assistance for industrial equipment</string>
+    <string name="app_desc">Faults in equipment and public spaces</string>
     <string name="demo_login_operator">Client</string>
     <string name="demo_login_assistance">Manufacturer</string>
+    <string name="demo_login_public_entity">Public entity</string>
+    <string name="demo_login_citizen">Citizen</string>
 
     <string name="location_permission_needed">Location permission is required.</string>
     <string name="camera_permission_needed">Camera permission is required.</string>
@@ -267,4 +269,21 @@
     </plurals>
     <string name="support_failed">Couldn\'t reach the server. Try again.</string>
     <string name="update_severity">Severity: %s</string>
+
+    <!-- Map -->
+    <string name="map_fragment_title">Map</string>
+    <string name="map_filter_open">Open</string>
+    <string name="map_filter_unassigned">No technician</string>
+    <plurals name="map_without_location">
+        <item quantity="one">%d without a location · see the list</item>
+        <item quantity="other">%d without a location · see the list</item>
+    </plurals>
+    <plurals name="map_incidents_here">
+        <item quantity="one">%d incident here</item>
+        <item quantity="other">%d incidents here</item>
+    </plurals>
+    <string name="map_offline">No connection: the map didn\'t load. The pins are on a plain background.</string>
+    <string name="map_details">See details</string>
+    <string name="map_navigate">Navigate</string>
+    <string name="map_no_navigation_app">No app on this phone gives directions</string>
 </resources>

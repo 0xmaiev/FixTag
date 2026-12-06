@@ -53,4 +53,6 @@ class SyncScheduler(private val workManager: WorkManager) {
             request
         )
     }
+    
+    fun cancelSync() = workManager.cancelUniqueWork(SYNC)
 }

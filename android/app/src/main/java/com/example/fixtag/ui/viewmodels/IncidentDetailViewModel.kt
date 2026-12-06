@@ -48,8 +48,13 @@ class IncidentDetailViewModel(
     val incident: StateFlow<IncidentAndMachine?> = repository.observeIncidentAndMachine(id)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000),null)
 
+    // the server sends a citizen no history for someone else's report, which on the demo phone,
+    // holding everything, takes hiding it here
     val updates: StateFlow<List<IncidentUpdate>> =
-        repository.observeIncidentUpdates(id)
+        combine(repository.observeIncidentUpdates(id), incident, repository.signedIn) { updates, data, user ->
+            val someoneElses = data != null && user != null && data.incident.authorId != user.id.toString()
+            if (user?.isCitizen == true && someoneElses) emptyList() else updates
+        }
             .stateIn(
                 scope = viewModelScope,
                 // Keeps the flow active for 5 seconds after UI rotates/disconnects

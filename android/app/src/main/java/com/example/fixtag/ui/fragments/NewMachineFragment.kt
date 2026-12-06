@@ -83,7 +83,7 @@ class NewMachineFragment: Fragment() {
         // select associated organization
         selectOrganization.setOnClickListener {
             // shown as this fragment's child, so the result comes back here
-            OrganizationSelectDialogFragment(viewModel.organization.value).show(childFragmentManager,
+            OrganizationSelectDialogFragment.newInstance(viewModel.organization.value).show(childFragmentManager,
                 SELECT_ORGANIZATION_REQUEST_KEY
             )
         }

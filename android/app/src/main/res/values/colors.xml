@@ -7,4 +7,10 @@
     <color name="yellow">#FFC107</color>
     <color name="red">#B00020</color>
     <color name="light_grey">#E0E0E0</color>
+    <!-- the map's pins, as in the wireframe: a darker grey than the badge until triaged, and the
+         status colours citizens see -->
+    <color name="untriaged_pin">#9E98A4</color>
+    <color name="status_received">#6B78BF</color>
+    <color name="status_analysis">#F28C28</color>
+    <color name="status_resolved">#2E7D32</color>
 </resources>

@@ -100,6 +100,18 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:text="@string/demo_login_assistance" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/demoPublicEntity"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/demo_login_public_entity" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/demoCitizen"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/demo_login_citizen" />
         </LinearLayout>
     </LinearLayout>
 </ScrollView>

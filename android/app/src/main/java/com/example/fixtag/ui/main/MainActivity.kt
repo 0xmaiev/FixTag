@@ -66,6 +66,10 @@ class MainActivity : AppCompatActivity() {
                         Log.d("MainActivity", "Changing view to display incidents")
                         prepareNavigationGraph(R.id.incidents)
                     }
+                    is MainViewModel.NavigationState.GoToMap -> {
+                        Log.d("MainActivity", "Changing view to display the map")
+                        prepareNavigationGraph(R.id.map)
+                    }
                 }
             }
         }
@@ -74,7 +78,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun prepareNavigationGraph(startDestination: Int) {
         navController.graph = navController.navInflater.inflate(R.navigation.nav_graph).apply {
-            setStartDestination(startDestination)  // operators start on machines, everyone else on incidents
+            setStartDestination(startDestination)  // operators start on machines, citizens on the map, the rest on incidents
         }
         bottomNavigationView.setupWithNavController(navController)
         val user = viewModel.user.value
