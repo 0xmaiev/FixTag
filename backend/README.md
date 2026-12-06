@@ -221,6 +221,10 @@ sees its incidents.
 
 ## Not done yet
 
+- Hosting. The server runs locally for now. [`docs/alojamento-bd.md`](../docs/alojamento-bd.md) picks
+  Neon (Frankfurt) for the database, which only needs `database_url` changed, and the API can run
+  in any service that takes a Docker container. The app then needs to be built with that server's
+  HTTPS address (`-Pfixtag.apiUrl`).
 - Unlinking a client from a manufacturer, for the same reason access is never taken away from
   technicians.
 - Platform admins: manufacturers and public entities, with their areas, are only created by the
