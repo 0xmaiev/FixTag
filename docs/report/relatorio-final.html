@@ -1,0 +1,842 @@
+<!doctype html><html lang="pt-PT"><head><meta charset="utf-8"><title>FixTag: relatório do mini-projeto coletivo</title><style>
+@page {
+  size: A4;
+  margin: 16mm 16mm 18mm 16mm;
+  @bottom-right { content: counter(page) " / " counter(pages); font: 8pt 'Segoe UI', Arial, sans-serif; color: #5F6B7D; }
+  @bottom-left { content: "FixTag · Relatório do mini-projeto coletivo"; font: 8pt 'Segoe UI', Arial, sans-serif; color: #5F6B7D; }
+}
+@page :first { @bottom-left { content: none; } @bottom-right { content: none; } }
+html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+body { font-family: 'Segoe UI', Calibri, Arial, sans-serif; font-size: 9.5pt; line-height: 1.42; color: #1F2733; }
+h1 { font-size: 19pt; line-height: 1.15; color: #14213D; margin: 0 0 6pt; }
+h2 { font-size: 13.5pt; color: #14213D; border-bottom: 1.5pt solid #E8762B; padding-bottom: 2pt; margin: 16pt 0 6pt; break-after: avoid; }
+h3 { font-size: 10.8pt; color: #14213D; margin: 11pt 0 3pt; break-after: avoid; }
+p { margin: 0 0 6pt; }
+ul, ol { margin: 0 0 6pt; padding-left: 16pt; }
+li { margin-bottom: 2pt; }
+a { color: #1F5BC6; text-decoration: none; }
+code { font-family: Consolas, 'Courier New', monospace; font-size: 8.8pt; background: #F1EEE6; padding: 0 2pt; border-radius: 2pt; }
+pre { background: #14213D; color: #E9EDF5; padding: 7pt 9pt; border-radius: 4pt; font-size: 8.4pt; line-height: 1.4; white-space: pre-wrap; break-inside: avoid; margin: 4pt 0 8pt; }
+pre code { background: none; color: inherit; padding: 0; font-size: inherit; }
+blockquote { margin: 6pt 0 10pt; padding: 5pt 10pt; border-left: 3pt solid #E8762B; background: #FBF3EC; }
+blockquote p { margin: 0; }
+table { border-collapse: collapse; width: 100%; font-size: 8.8pt; margin: 4pt 0 10pt; }
+th { background: #14213D; color: #F4F1EA; text-align: left; font-weight: 600; padding: 3.5pt 5pt; }
+td { border-bottom: 0.5pt solid #D9D2C3; padding: 3.5pt 5pt; vertical-align: top; }
+tr { break-inside: avoid; }
+td code, th code { font-size: 8.2pt; }
+th code { background: none; color: inherit; }
+.page-break { break-before: page; }
+
+/* capa */
+.cover { height: 258mm; display: flex; flex-direction: column; break-after: page; }
+.cover .uni { font-size: 9.5pt; color: #5F6B7D; }
+.cover .uni strong { display: block; color: #14213D; font-size: 10.5pt; letter-spacing: .08em; text-transform: uppercase; margin-bottom: 2pt; }
+.cover .middle { margin-top: 62mm; }
+.cover .kicker { color: #E8762B; font-weight: 600; font-size: 9pt; letter-spacing: .14em; text-transform: uppercase; }
+.cover h1 { font-size: 44pt; letter-spacing: -.01em; margin: 4pt 0 2pt; }
+.cover .tagline { font-size: 14pt; color: #3A4556; }
+.cover .rule { width: 42mm; height: 3pt; background: #E8762B; margin: 16pt 0 12pt; }
+.cover .brief { font-size: 10.5pt; color: #3A4556; }
+.cover dl { margin: auto 0 0; display: grid; grid-template-columns: 26mm 1fr; row-gap: 5pt; font-size: 10pt; border-top: 0.5pt solid #D9D2C3; padding-top: 10pt; }
+.cover dt { color: #5F6B7D; }
+.cover dd { margin: 0; color: #14213D; }
+
+/* índice */
+.toc { margin: 0 0 14pt; padding: 8pt 12pt; background: #F7F5F0; border-radius: 4pt; columns: 2; column-gap: 18pt; }
+.toc .toctitle { display: block; column-span: all; font-weight: 600; color: #14213D; font-size: 10.5pt; margin-bottom: 4pt; }
+.toc ul { list-style: none; padding-left: 0; margin: 0; }
+.toc li { margin: 0 0 2pt; break-inside: avoid; }
+.toc a { color: #1F2733; }
+
+/* figuras: capturas de ecrã lado a lado, diagramas à largura da página */
+/* 4 por linha e a última linha centrada; a altura sai sempre da largura, para não esticar */
+.shots { display: flex; flex-wrap: wrap; justify-content: center; gap: 10pt 5mm; margin: 6pt 0 10pt; }
+figure { margin: 6pt 0 10pt; break-inside: avoid; }
+.shots figure { margin: 0; width: 39mm; }
+h3 + p { break-after: avoid; }  /* o parágrafo de uma subsecção fica com as figuras que apresenta */
+figure img { display: block; width: 100%; height: auto; border: 0.5pt solid #D9D2C3; border-radius: 4pt; }
+figure.diagram img { border: none; }
+figcaption { font-size: 8.4pt; color: #5F6B7D; margin-top: 4pt; text-align: center; }
+
+/* o que falta escrever ou capturar */
+.todo { background: #FFF3BF; color: #6B5000; border: 0.6pt dashed #D9A800; border-radius: 2pt; padding: 0 2pt; }
+.missing { display: flex; align-items: center; justify-content: center; text-align: center; aspect-ratio: 5 / 11; word-break: break-all;
+  border: 1pt dashed #D9A800; background: #FFFBEA; color: #6B5000; font: 8pt Consolas, monospace; border-radius: 4pt; padding: 4pt; }
+figure.diagram .missing { aspect-ratio: 2 / 1; }
+</style></head><body><section class="cover">
+<div class="uni"><strong>Universidade da Beira Interior</strong>Faculdade de Engenharia · Departamento de Informática</div>
+<div class="middle">
+<div class="kicker">Relatório do mini-projeto coletivo</div>
+<h1>FixTag</h1>
+<div class="tagline">Avarias em máquinas e problemas no espaço público, do registo à resolução</div>
+<div class="rule"></div>
+<div class="brief">Aplicação Android offline-first, com API própria · Programação de Dispositivos Móveis</div>
+</div>
+<dl>
+<dt>Grupo</dt><dd>Hugo Carvalho, a36295 (trabalho individual)</dd>
+<dt>Docente</dt><dd>Professor Paulo Fazendeiro</dd>
+<dt>Data</dt><dd>6 de dezembro de 2026</dd>
+<dt>Código</dt><dd>github.com/0xmaiev/FixTag, branch <code>entrega-12-06</code></dd>
+</dl>
+</section>
+<h2 id="identificacao-e-resumo">Identificação e resumo</h2>
+<table>
+<thead>
+<tr>
+<th>Identificação</th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Aplicação</td>
+<td>FixTag</td>
+</tr>
+<tr>
+<td>Grupo</td>
+<td>Hugo Carvalho (a36295). O mini-projeto coletivo foi feito individualmente.</td>
+</tr>
+<tr>
+<td>Repositório</td>
+<td><a href="https://github.com/0xmaiev/FixTag">https://github.com/0xmaiev/FixTag</a></td>
+</tr>
+<tr>
+<td>Versão entregue</td>
+<td>branch <code>entrega-12-06</code>; os APK das variantes <code>demo</code> e <code>full</code> estão na pasta <code>apk/</code></td>
+</tr>
+<tr>
+<td>Entregas anteriores</td>
+<td><code>entrega-10-27</code> (protocolo experimental) e <code>entrega-11-08</code> (trabalho prático)</td>
+</tr>
+</tbody>
+</table>
+<p>O FixTag regista avarias e acompanha-as até estarem resolvidas. Começou nas máquinas industriais de locais com pouca rede, como as pedreiras: o operador do cliente reporta a avaria no local, com descrição, gravidade, fotos, áudio e localização, mesmo sem ligação, e a assistência do fabricante atribui-a a um técnico e acompanha-a até ao fim.</p>
+<p>Nesta versão, o âmbito alarga-se ao espaço público. Qualquer pessoa cria uma conta de cidadão e reporta problemas como um candeeiro apagado ou um passeio partido. O problema segue para a entidade pública, por exemplo um município, cuja área contém o local, e a assistência dessa entidade faz a triagem, dando-lhe uma gravidade, e atribui-o a um técnico. Os outros cidadãos podem dizer «também me afeta», em vez de reportarem o mesmo problema outra vez. Um mapa, comum a todos os perfis, mostra as ocorrências que cada perfil pode ver.</p>
+<p>A solução é uma aplicação Android em Kotlin (Fragments, MVVM, Room, WorkManager, Retrofit e MapLibre), com duas variantes: a <code>demo</code>, que funciona só com dados locais e 19 perfis de exemplo, e a <code>full</code>, que sincroniza com uma API REST em Rust e PostgreSQL. Das funcionalidades planeadas para esta versão, ficaram por fazer a verificação de problemas já reportados antes de criar um novo, a pesquisa de moradas no mapa e a localização no formulário de máquinas (secção 2). As duas variantes compilam, os 11 testes unitários da aplicação passam em cada uma e os 26 testes do servidor também (secção 6).</p>
+<div class="toc"><span class="toctitle">Índice</span><ul><li><a href="#identificacao-e-resumo">Identificação e resumo</a></li><li><a href="#1-introducao-e-objetivos">1. Introdução e objetivos</a></li><li><a href="#2-requisitos-e-funcionalidades">2. Requisitos e funcionalidades</a></li><li><a href="#3-ideia-e-arquitetura">3. Ideia e arquitetura</a></li><li><a href="#4-implementacao">4. Implementação</a></li><li><a href="#5-organizacao-do-trabalho-coletivo">5. Organização do trabalho coletivo</a></li><li><a href="#6-testes-e-resultados">6. Testes e resultados</a></li><li><a href="#7-conclusoes-e-trabalho-futuro">7. Conclusões e trabalho futuro</a></li><li><a href="#referencias">Referências</a></li><li><a href="#anexo-a-documentos-e-como-experimentar">Anexo A. Documentos e como experimentar</a></li><li><a href="#anexo-b-utilizacao-de-ia-e-de-codigo-externo">Anexo B. Utilização de IA e de código externo</a></li><li><a href="#anexo-c-wireframes-do-cidadao-e-do-mapa">Anexo C. Wireframes do cidadão e do mapa</a></li></ul></div>
+<h2 id="1-introducao-e-objetivos">1. Introdução e objetivos</h2>
+<h3>1.1 Contexto e motivação</h3>
+<p>Quando uma máquina pesada pára numa pedreira, o operador costuma ligar ou mandar mensagens soltas à assistência, por WhatsApp ou e-mail, sem número de série, sem fotos organizadas e sem contexto. O fabricante perde tempo a perceber de que máquina se trata e qual é o problema, e não fica nenhum histórico por equipamento. Além disso, as pedreiras têm muitas vezes pouca ou nenhuma rede.</p>
+<p>O espaço público tem o mesmo problema, com outras pessoas. Um cidadão que vê um candeeiro apagado ou um passeio levantado não sabe a quem o dizer, nem se alguém já o disse, e raramente sabe se ficou resolvido. Do lado do município, os pedidos chegam por canais diferentes, repetidos e sem localização exata.</p>
+<h3>1.2 Problema e público-alvo</h3>
+<p>O problema comum é levar um pedido de reparação, com o contexto certo, de quem o vê a quem o resolve, e deixar as duas partes acompanharem o estado. O FixTag tem três públicos:</p>
+<ul>
+<li><strong>Clientes industriais</strong> (operadores e gestores), que reportam avarias nas suas máquinas.</li>
+<li><strong>Fabricantes e entidades públicas</strong>, cuja assistência faz a triagem e atribui técnicos, e cujos técnicos resolvem.</li>
+<li><strong>Cidadãos</strong>, sem organização, que reportam problemas no espaço público e acompanham os seus pedidos.</li>
+</ul>
+<h3>1.3 Objetivos</h3>
+<p><strong>Objetivo geral:</strong> uma aplicação Android que registe pedidos de reparação no local, mesmo sem rede, e os acompanhe até estarem resolvidos, com o que cada perfil pode ver e fazer controlado no servidor.</p>
+<p><strong>Objetivos específicos desta versão:</strong></p>
+<ol>
+<li>Abrir a aplicação a cidadãos, com registo próprio, sem organização.</li>
+<li>Acrescentar o tipo de organização <em>entidade pública</em>, com uma área geográfica, e encaminhar cada problema reportado para a entidade dessa área.</li>
+<li>Permitir à assistência fazer a triagem dos problemas reportados, dando-lhes uma gravidade, e registá-la no histórico.</li>
+<li>Juntar os cidadãos afetados pelo mesmo problema, com «também me afeta».</li>
+<li>Mostrar as ocorrências num mapa, filtrado por perfil e por estado, e que continue a mostrar os marcadores sem rede.</li>
+<li>Manter tudo o que já existia: funcionamento offline, sincronização e as regras de visibilidade de cada perfil.</li>
+</ol>
+<h3>1.4 Solução proposta</h3>
+<p>A aplicação continua <em>offline-first</em>: lê e escreve sempre na base de dados local (Room), e a sincronização com a API corre em segundo plano, através do WorkManager. A API, escrita em Rust (Axum e sqlx, com PostgreSQL), é a fonte de verdade partilhada e aplica as regras de acesso de cada perfil. A variante <code>demo</code> faz o papel do servidor no próprio telemóvel, com as mesmas regras, e serve para demonstrar a aplicação sem rede nem contas.</p>
+<h2 id="2-requisitos-e-funcionalidades">2. Requisitos e funcionalidades</h2>
+<h3>2.1 Requisitos funcionais</h3>
+<p>A coluna «Desde» indica a entrega em que cada funcionalidade apareceu. As de 27/10 e 08/11 estão descritas no relatório de 08/11.</p>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Requisito</th>
+<th>Desde</th>
+<th>Estado</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>RF1</td>
+<td>Entrar com e-mail e palavra-passe; mudar a palavra-passe temporária no primeiro acesso</td>
+<td>08/11</td>
+<td>concluída</td>
+</tr>
+<tr>
+<td>RF2</td>
+<td>Criar uma conta de cidadão (variante <code>full</code>)</td>
+<td>06/12</td>
+<td>concluída</td>
+</tr>
+<tr>
+<td>RF3</td>
+<td>Reportar uma avaria numa máquina, com descrição, gravidade, fotos, áudio e localização, sem rede</td>
+<td>27/10</td>
+<td>concluída</td>
+</tr>
+<tr>
+<td>RF4</td>
+<td>Reportar um problema no espaço público, com categoria, morada, localização obrigatória e fotos, encaminhado para a entidade pública da área</td>
+<td>06/12</td>
+<td>concluída</td>
+</tr>
+<tr>
+<td>RF5</td>
+<td>Antes de reportar, ver se o problema já foi reportado ali perto</td>
+<td>06/12</td>
+<td>não implementada</td>
+</tr>
+<tr>
+<td>RF6</td>
+<td>«Também me afeta», uma vez por cidadão e ocorrência</td>
+<td>06/12</td>
+<td>concluída</td>
+</tr>
+<tr>
+<td>RF7</td>
+<td>Triagem: a assistência que trata a ocorrência atribui-lhe a gravidade, registada no histórico</td>
+<td>06/12</td>
+<td>concluída</td>
+</tr>
+<tr>
+<td>RF8</td>
+<td>Atribuir um técnico, mudar o estado e acrescentar atualizações ao histórico</td>
+<td>08/11</td>
+<td>concluída</td>
+</tr>
+<tr>
+<td>RF9</td>
+<td>Editar a própria ocorrência; eliminar uma ainda não enviada, com confirmação</td>
+<td>08/11</td>
+<td>concluída</td>
+</tr>
+<tr>
+<td>RF10</td>
+<td>Mapa das ocorrências visíveis ao perfil, com filtros (em aberto, por triar, sem técnico), cartão de resumo e navegação até ao local</td>
+<td>06/12</td>
+<td>concluída</td>
+</tr>
+<tr>
+<td>RF11</td>
+<td>Mapa sem rede: os marcadores sobre um fundo liso, com aviso</td>
+<td>06/12</td>
+<td>concluída</td>
+</tr>
+<tr>
+<td>RF12</td>
+<td>Procurar uma morada no mapa</td>
+<td>06/12</td>
+<td>não implementada</td>
+</tr>
+<tr>
+<td>RF13</td>
+<td>Máquinas com localização, mostradas no mapa</td>
+<td>06/12</td>
+<td>parcial: vem dos dados de exemplo e do servidor; o formulário de nova máquina não a pede</td>
+</tr>
+<tr>
+<td>RF14</td>
+<td>«As minhas participações» do cidadão, com a cronologia do estado</td>
+<td>06/12</td>
+<td>parcial: estão na lista de ocorrências, junto com as restantes públicas</td>
+</tr>
+<tr>
+<td>RF15</td>
+<td>Contas da organização, clientes e máquinas, criados pelos gestores e pela assistência</td>
+<td>08/11</td>
+<td>concluída</td>
+</tr>
+<tr>
+<td>RF16</td>
+<td>Notificações quando o estado muda</td>
+<td>27/10</td>
+<td>não implementada</td>
+</tr>
+<tr>
+<td>RF17</td>
+<td>Identificar a máquina por código QR</td>
+<td>27/10</td>
+<td>não implementada</td>
+</tr>
+</tbody>
+</table>
+<h3>2.2 Requisitos não funcionais</h3>
+<table>
+<thead>
+<tr>
+<th>Requisito</th>
+<th>Como é cumprido</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Funcionar sem rede</td>
+<td>Room como fonte de verdade; reportar, editar e atualizar funcionam offline e são enviados depois (secção 4.3)</td>
+</tr>
+<tr>
+<td>Privacidade</td>
+<td>um cidadão vê as ocorrências públicas sem o nome de quem as reportou nem o histórico interno; ao sair da conta, a base de dados local e os anexos são apagados (secção 4.5)</td>
+</tr>
+<tr>
+<td>Segurança</td>
+<td>palavras-passe com Argon2 no servidor; tokens JWT de acesso e de renovação; as regras de acesso são aplicadas no servidor</td>
+</tr>
+<tr>
+<td>Compatibilidade</td>
+<td>Android 10 (API 29) ou superior; ecrãs de várias dimensões, com listas e formulários com scroll</td>
+</tr>
+<tr>
+<td>Usabilidade</td>
+<td>Material 3, português e inglês, modo claro e escuro; o separador inicial depende do perfil</td>
+</tr>
+<tr>
+<td>Eficiência</td>
+<td>fotos reduzidas a 1600 px no lado maior antes de enviar; ocorrências descarregadas por páginas, a partir do último cursor</td>
+</tr>
+<tr>
+<td>Manutenção</td>
+<td>MVVM e um Repository único; regras do mapa em funções puras, testadas na JVM</td>
+</tr>
+</tbody>
+</table>
+<h3>2.3 Alterações relativamente à proposta inicial</h3>
+<p>A proposta desta versão é o diagrama da estrutura e design de 03/12 (<code>docs/wireframe.pdf</code>), feito sobre o âmbito do MVP definido a 27/10. Em relação a essa proposta:</p>
+<ul>
+<li><strong>Reportar num só formulário, em vez de três passos.</strong> O formulário de ocorrência ganhou as secções do espaço público (categoria e morada), e a localização passou a ser obrigatória sem máquina. O passo «já foi reportado?» ficou por fazer. Em parte, o mapa cobre-o: o cidadão começa no mapa, vê os problemas abertos à sua volta e pode apoiar um deles com «também me afeta».</li>
+<li><strong>«As minhas participações» não tem separador próprio.</strong> O cidadão tem os mesmos três separadores que o operador (Ocorrências, Mapa e Máquinas) e começa no mapa. As suas participações aparecem na lista de ocorrências.</li>
+<li><strong>Filtros do mapa.</strong> O cidadão tem só «em aberto». A assistência e os gestores têm também «por triar» e «sem técnico», que são as perguntas do seu trabalho. A pesquisa de moradas ficou por fazer.</li>
+<li><strong>Mapa com MapLibre e OpenFreeMap.</strong> Não precisam de chave de API nem de conta, e os dados são abertos (OpenStreetMap).</li>
+<li><strong>Do MVP de 27/10</strong>, as notificações e a identificação por código QR passaram para trabalho futuro, porque as entregas seguintes deram prioridade à sincronização, aos vários perfis e ao espaço público.</li>
+<li><strong>Alojamento.</strong> O estudo de alojamento (<code>docs/alojamento-bd.pdf</code>) escolheu o Neon para a base de dados. Na versão entregue, a variante <code>full</code> liga-se por omissão a um servidor local (<code>10.0.2.2:8090</code>, o computador visto do emulador), e o endereço de um servidor alojado passa-se na compilação (<code>-Pfixtag.apiUrl</code>).</li>
+</ul>
+<h2 id="3-ideia-e-arquitetura">3. Ideia e arquitetura</h2>
+<h3>3.1 Principais ecrãs e fluxo de navegação</h3>
+<p>A aplicação tem duas Activities. A <code>LoginActivity</code> trata da sessão: na variante <code>demo</code>, escolhe-se o tipo de utilizador e um perfil de exemplo; na <code>full</code>, entra-se com e-mail e palavra-passe, cria-se uma conta de cidadão, ou muda-se a palavra-passe temporária. A <code>MainActivity</code> tem uma barra de navegação inferior, cujos separadores dependem do perfil, e os detalhes e formulários abrem por cima dela.</p>
+<table>
+<thead>
+<tr>
+<th>Perfil</th>
+<th>Separadores</th>
+<th>Começa em</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Cidadão</td>
+<td>Ocorrências, Mapa, Máquinas</td>
+<td>Mapa</td>
+</tr>
+<tr>
+<td>Operador do cliente</td>
+<td>Ocorrências, Mapa, Máquinas</td>
+<td>Máquinas</td>
+</tr>
+<tr>
+<td>Técnico</td>
+<td>Ocorrências, Mapa, Máquinas</td>
+<td>Ocorrências</td>
+</tr>
+<tr>
+<td>Assistência</td>
+<td>os mesmos e Membros (contas de técnicos); Organizações, só no fabricante</td>
+<td>Ocorrências</td>
+</tr>
+<tr>
+<td>Gestor</td>
+<td>os mesmos e Membros (contas da organização); Organizações, só no fabricante</td>
+<td>Ocorrências</td>
+</tr>
+</tbody>
+</table>
+<figure><img src="img/final-wireframe-estrutura.png" alt="Estrutura da aplicação"><figcaption>Figura 1. Estrutura da aplicação e navegação de cada perfil, na proposta de 03/12 (docs/wireframe.pdf, página 1). A laranja, o que é novo nesta versão. As diferenças para a versão entregue estão na secção 2.3.</figcaption></figure>
+<h3>3.2 Wireframes</h3>
+<p>O diagrama de 03/12 tem sete páginas: estrutura, sessão, o cidadão a reportar, o mapa de cada perfil, a gestão de ocorrências, máquinas e contas, e um guia visual com cores, tipografia e componentes. Os ecrãs foram desenhados a partir do código e das capturas da versão de 08/11, por isso seguem o Material 3 da aplicação. As duas páginas com mais novidades, a do cidadão e a do mapa, estão no anexo C (figuras 3 e 4).</p>
+<p>Na aplicação, o mapa segue a figura 4. Para a assistência e os gestores, cada marcador tem a cor da gravidade, com uma cor própria enquanto não houver triagem. Para os cidadãos, a cor é a do estado, porque a gravidade é uma decisão interna da entidade. As ocorrências no mesmo local partilham um marcador, com o número delas e a cor da mais grave. Tocar num marcador abre um cartão, com «Ver detalhe» e «Navegar», que abre a aplicação de navegação do telemóvel. As ocorrências sem localização não aparecem no mapa, e um aviso indica quantas são.</p>
+<h3>3.3 Modelo de dados</h3>
+<figure class="diagram"><img src="img/modelo-dados-v4.svg" alt="Modelo de dados"><figcaption>Figura 2. Tabelas do Room (esquema na versão 4), sem as colunas sync_status. A fundo laranja, o que mudou desde 08/11; a tracejado, uma referência sem chave estrangeira no Room. As tabelas técnicas Auth e sync_state não estão representadas.</figcaption></figure>
+<p>O modelo da aplicação segue o do servidor (<code>docs/diagrams/er_diagram.html</code>), com três mudanças nesta versão:</p>
+<ul>
+<li><strong>Organização:</strong> um terceiro tipo, <code>entidade_publica</code>, com uma área circular (centro e raio). Uma entidade pública trata os problemas reportados na sua área e pode ter equipamentos, como um parquímetro, tal como um cliente tem máquinas.</li>
+<li><strong>Utilizador:</strong> o perfil <code>cidadao</code>, o único sem organização.</li>
+<li><strong>Ocorrência:</strong> a máquina passa a ser opcional. Sem máquina, a ocorrência é do espaço público, tem categoria e morada, e a localização é obrigatória. A gravidade fica vazia até à triagem, que é uma atualização com <code>new_severity</code>, como já eram a mudança de estado e a atribuição de um técnico. <code>supports</code> e <code>supported_by_me</code> guardam o número de apoios e se o utilizador é um deles.</li>
+</ul>
+<p>No servidor, os apoios estão na tabela <code>incident_supports</code>, com um cidadão por ocorrência. O telemóvel recebe só o número e se o próprio utilizador apoia. A tabela <code>incident_support</code> do Room só é usada na variante <code>demo</code>, em que o telemóvel faz o papel do servidor.</p>
+<h3>3.4 Camadas e MVVM</h3>
+<pre><code>Fragment ──observa StateFlow──▶ ViewModel ──▶ Repository ──▶ Room (fonte de verdade)
+    ◀──── ações do utilizador ────┘               │
+                                                  └─▶ SyncScheduler ─▶ WorkManager ─▶ SyncWorker ─▶ API
+</code></pre>
+<p>A aplicação segue o MVVM do guia de arquitetura do Android:</p>
+<ul>
+<li><strong>Interface.</strong> O fragmento observa o estado que o ViewModel expõe num <code>StateFlow</code> e passa-lhe as ações do utilizador. Não valida dados nem acede à base de dados.</li>
+<li><strong>Lógica.</strong> O ViewModel guarda o estado do ecrã, que sobrevive a rotações, valida os formulários e decide que erro mostrar. A lógica que não precisa do Android fica em funções puras, fora do ViewModel. Por exemplo, a construção dos marcadores do mapa (<code>pinsOf</code>, em <code>MapViewModel.kt</code>) é testada na JVM, em <code>MapPinsTest</code>.</li>
+<li><strong>Dados.</strong> O <code>Repository</code> é o único que fala com o Room e com a API, e decide, conforme a variante, se uma operação fica no telemóvel ou passa pelo servidor. É criado uma só vez, na <code>Application</code>, e chega aos ViewModels pelo construtor, através de fábricas.</li>
+</ul>
+<p>O mapa reaproveita esta separação: o <code>MapViewModel</code> parte da mesma consulta que a lista de ocorrências (<code>observeIncidents</code>), por isso as regras de visibilidade de cada perfil valem para os dois sem serem repetidas.</p>
+<h2 id="4-implementacao">4. Implementação</h2>
+<h3>4.1 Linguagem e bibliotecas</h3>
+<p>A aplicação está escrita em Kotlin, com <code>minSdk</code> 29 e <code>targetSdk</code> 37.</p>
+<table>
+<thead>
+<tr>
+<th>Biblioteca</th>
+<th>Para quê</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Room</td>
+<td>base de dados local, com relações, transações e consultas que devolvem <code>Flow</code></td>
+</tr>
+<tr>
+<td>WorkManager</td>
+<td>sincronização em segundo plano, só com rede</td>
+</tr>
+<tr>
+<td>Kotlin Coroutines e Flow</td>
+<td>operações assíncronas e listas que se atualizam sozinhas</td>
+</tr>
+<tr>
+<td>Navigation</td>
+<td>navegação entre fragmentos, com dois grafos (sessão e área principal)</td>
+</tr>
+<tr>
+<td>Material Components</td>
+<td>interface em Material 3</td>
+</tr>
+<tr>
+<td>Retrofit, OkHttp e Gson</td>
+<td>pedidos à API e conversão de JSON</td>
+</tr>
+<tr>
+<td>DataStore (Preferences)</td>
+<td>perfil escolhido na variante <code>demo</code></td>
+</tr>
+<tr>
+<td>Play Services Location</td>
+<td>localização das ocorrências</td>
+</tr>
+<tr>
+<td>MapLibre Android</td>
+<td>mapa, com o estilo e os dados da OpenFreeMap</td>
+</tr>
+<tr>
+<td>Coil</td>
+<td>fotos dos anexos</td>
+</tr>
+</tbody>
+</table>
+<p>O servidor está em Rust, com Axum 0.8, sqlx 0.9 e PostgreSQL 17, Argon2 para as palavras-passe e <code>jsonwebtoken</code> para os tokens.</p>
+<h3>4.2 Activities, Fragments e View Binding</h3>
+<p>As duas Activities (secção 3.1) alojam 14 fragmentos, um por ecrã, e dois <code>DialogFragment</code> para escolher uma máquina ou uma organização. Os diálogos recebem a seleção inicial num <code>Bundle</code> (<code>newInstance</code>), e não no construtor, para o Android os conseguir recriar depois de uma rotação.</p>
+<p>O View Binding está ativo no projeto, mas só a <code>LoginActivity</code> o usa. Os fragmentos obtêm as vistas com <code>findViewById</code> no <code>onViewCreated</code>. Passá-los para View Binding fica como melhoria (secção 7).</p>
+<h3>4.3 Persistência local e online</h3>
+<table>
+<thead>
+<tr>
+<th>Onde</th>
+<th>O que guarda</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Room (SQLite), versão 4</td>
+<td>organizações, utilizadores, máquinas, ocorrências, atualizações, anexos, apoios (<code>demo</code>), tokens (<code>Auth</code>) e o cursor da sincronização (<code>sync_state</code>)</td>
+</tr>
+<tr>
+<td>Ficheiros internos</td>
+<td>fotos e áudio, em <code>files/attachments/</code></td>
+</tr>
+<tr>
+<td>DataStore</td>
+<td>o perfil escolhido, na variante <code>demo</code></td>
+</tr>
+<tr>
+<td>PostgreSQL, através da API</td>
+<td>os dados partilhados entre telemóveis, na variante <code>full</code></td>
+</tr>
+</tbody>
+</table>
+<p>A base de dados local usa <code>fallbackToDestructiveMigration</code>. Nenhum telemóvel tem dados que não se possam recriar: na <code>demo</code>, os dados de exemplo voltam a ser criados, e na <code>full</code>, a sincronização volta a descarregar tudo. No servidor, as migrações do sqlx (<code>0001</code> a <code>0003</code>) correm sempre que a API arranca.</p>
+<p>Cada registo criado no telemóvel tem um <code>sync_status</code> (<code>Pending</code>, <code>Synced</code> ou <code>Failed</code>) e um UUID gerado no próprio telemóvel. O <code>SyncWorker</code> envia primeiro o que está pendente, pela ordem das chaves estrangeiras (organizações, máquinas, ocorrências, atualizações e anexos), em pedidos <code>PUT</code> idempotentes: repetir um envio não cria duplicados. Depois descarrega o que mudou, com as ocorrências por páginas, a partir do cursor guardado em <code>sync_state</code>.</p>
+<h3>4.4 API remota, serviços e trabalho assíncrono</h3>
+<ul>
+<li><strong>API REST.</strong> O Retrofit faz os pedidos, e um <code>Authenticator</code> do OkHttp renova o token de acesso quando expira e repete o pedido. As novas rotas desta versão são <code>POST /citizens</code> (registo de cidadão) e <code>PUT</code> e <code>DELETE /incidents/{id}/support</code> («também me afeta»). A triagem segue no envio das atualizações, com <code>new_severity</code>.</li>
+<li><strong>WorkManager.</strong> Uma sincronização única, pedida depois de cada escrita, e outra periódica, a cada 15 minutos, ambas só com rede. Quando falham, o WorkManager volta a tentar com intervalos cada vez maiores.</li>
+<li><strong>Corrotinas e Flow.</strong> Os pedidos e as escritas correm em corrotinas, fora da thread principal. Os DAO devolvem <code>Flow</code>, e a interface atualiza-se quando a sincronização muda os dados.</li>
+<li><strong>Localização.</strong> <code>getCurrentLocation</code> do <code>FusedLocationProviderClient</code>, pedida só quando o utilizador a quer juntar à ocorrência. Pode não devolver nenhuma posição (GPS desligado), e a aplicação avisa o utilizador.</li>
+<li><strong>Mapa.</strong> O MapLibre descarrega o estilo e os mosaicos da OpenFreeMap e guarda-os em cache. Sem rede e sem cache, a aplicação muda para um estilo local, um fundo liso com os marcadores, e mostra um aviso.</li>
+</ul>
+<h3>4.5 Permissões, segurança e privacidade</h3>
+<table>
+<thead>
+<tr>
+<th>Permissão</th>
+<th>Para quê</th>
+<th>Quando é pedida</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>CAMERA</code></td>
+<td>fotos dos anexos</td>
+<td>ao tirar a primeira foto</td>
+</tr>
+<tr>
+<td><code>RECORD_AUDIO</code></td>
+<td>gravações de áudio</td>
+<td>ao gravar</td>
+</tr>
+<tr>
+<td><code>ACCESS_FINE_LOCATION</code>, <code>ACCESS_COARSE_LOCATION</code></td>
+<td>localização da ocorrência</td>
+<td>ao tocar em obter localização</td>
+</tr>
+<tr>
+<td><code>INTERNET</code></td>
+<td>API e mapa</td>
+<td>concedida na instalação</td>
+</tr>
+<tr>
+<td><code>ACCESS_LOCAL_NETWORK</code></td>
+<td>chegar ao servidor local em <code>10.0.2.2</code></td>
+<td>declarada no manifesto</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Segurança.</strong> O servidor guarda as palavras-passe com Argon2 e emite um token de acesso e um de renovação. As contas criadas por um gestor recebem uma palavra-passe temporária, que tem de ser mudada no primeiro acesso. O que cada perfil vê e pode fazer é decidido no servidor, por perfil, e as consultas do Room repetem as mesmas regras, para a variante <code>demo</code> mostrar o mesmo. A configuração de rede só aceita HTTP sem cifra para <code>10.0.2.2</code>, o servidor de desenvolvimento, por isso um servidor alojado tem de usar HTTPS.</p>
+<p><strong>Privacidade.</strong> Um cidadão vê as ocorrências públicas sem o nome de quem as reportou e sem o histórico interno da entidade. Só vê o histórico das suas próprias ocorrências. Ao sair da conta, a sincronização é cancelada e a base de dados local e os anexos são apagados, para a conta seguinte no mesmo telemóvel não ver os dados da anterior. A cópia de segurança do Android está desativada (<code>allowBackup=&quot;false&quot;</code>). O estudo de alojamento põe a base de dados na União Europeia, pelo RGPD, porque passa a ter nomes, e-mails e localizações de cidadãos.</p>
+<h3>4.6 Principais decisões técnicas</h3>
+<p><strong>Encaminhar o problema para a entidade da área.</strong> Uma entidade pública tem um centro e um raio. O problema vai para a entidade cuja área contém o ponto e, se as áreas se sobrepuserem, para a do centro mais próximo. O servidor decide quando recebe a ocorrência; o telemóvel faz a mesma conta para guardar e mostrar a ocorrência enquanto ela não é enviada. Se nenhuma área contiver o ponto, o formulário mostra o erro no campo da localização.</p>
+<pre><code class="language-kotlin">return db.getOrganizationDao().getPublicEntities()
+    .mapNotNull { entity -&gt; entity.distanceInArea(latitude, longitude)?.let { entity to it } }
+    .minByOrNull { (_, distance) -&gt; distance }
+    ?.first
+</code></pre>
+<p><strong>A visibilidade numa só consulta.</strong> Cada perfil dá um conjunto de filtros (cliente, fabricante, técnico, cidadão), e cada filtro que não é <code>null</code> restringe a lista. O cidadão acrescentou uma condição: as suas ocorrências e todas as das entidades públicas. A lista e o mapa usam a mesma consulta.</p>
+<pre><code class="language-sql">AND (:citizen IS NULL OR author_id = :citizen OR organization_id IN (
+        SELECT id FROM organization WHERE kind = 'EntidadePublica'))
+</code></pre>
+<p><strong>A triagem é uma atualização.</strong> Em vez de editar a gravidade da ocorrência, a assistência acrescenta uma atualização com <code>new_severity</code>. O histórico fica com quem fez a triagem e quando, e a triagem não entra em conflito com o autor, que pode estar a editar a descrição offline.</p>
+<p><strong>«Também me afeta» só com rede.</strong> É a única ação do cidadão que não funciona offline. O número de apoios tem de contar cada cidadão uma só vez, e só o servidor conhece os apoios de todos. Sem rede, a aplicação avisa e não muda nada.</p>
+<p><strong>Marcadores agrupados por local.</strong> As máquinas de uma instalação partilham a localização, e marcadores no mesmo ponto escondiam-se uns aos outros. As ocorrências cujas coordenadas são iguais até à quarta casa decimal, cerca de 11 m, partilham um marcador:</p>
+<pre><code class="language-kotlin">placed.groupBy { (place, _) -&gt; (place.first * 10_000).roundToLong() to (place.second * 10_000).roundToLong() }
+</code></pre>
+<h2 id="5-organizacao-do-trabalho-coletivo">5. Organização do trabalho coletivo</h2>
+<h3>5.1 Distribuição das tarefas</h3>
+<p>O mini-projeto foi feito individualmente, por isso as tarefas foram distribuídas no tempo, por entrega, e não entre pessoas:</p>
+<table>
+<thead>
+<tr>
+<th>Período</th>
+<th>Branch</th>
+<th>Trabalho</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>05/10 a 27/10</td>
+<td><code>entrega-10-27</code></td>
+<td>estrutura do projeto, Room, ecrãs principais, variante <code>demo</code>, protocolo experimental</td>
+</tr>
+<tr>
+<td>28/10 a 08/11</td>
+<td><code>entrega-11-08</code></td>
+<td>vários clientes e fabricantes, API, sincronização, atribuição de técnicos, contas</td>
+</tr>
+<tr>
+<td>09/11 a 03/12</td>
+<td><code>entrega-12-06</code></td>
+<td>planeamento: alterações à API, diagrama da estrutura e design, estudo de alojamento</td>
+</tr>
+<tr>
+<td>03/12 a 06/12</td>
+<td><code>entrega-12-06</code></td>
+<td>cidadãos, espaços públicos, triagem, «também me afeta», mapa, testes e este relatório</td>
+</tr>
+</tbody>
+</table>
+<h3>5.2 Responsabilidades e contributos</h3>
+<table>
+<thead>
+<tr>
+<th>Quem</th>
+<th>Contributo</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Hugo Carvalho</td>
+<td>definição do problema e dos requisitos; toda a aplicação Android; decisões de arquitetura; testes da aplicação; revisão de todos os documentos</td>
+</tr>
+<tr>
+<td>Claude (Anthropic), através do Claude Code</td>
+<td>o servidor (<code>backend/</code>): código, testes e documentação da API, como declarado ao docente; revisões do código Android, com explicações e excertos; modelos dos documentos (anexo B)</td>
+</tr>
+</tbody>
+</table>
+<h3>5.3 Utilização do Git e do GitHub</h3>
+<p>O código está num único repositório no GitHub, com a aplicação (<code>android/</code>), o servidor (<code>backend/</code>), a documentação (<code>docs/</code>) e os APK (<code>apk/</code>). Os APK ficam no repositório porque excedem o limite de tamanho do Moodle. Cada entrega tem a sua branch (<code>entrega-10-27</code>, <code>entrega-11-08</code> e <code>entrega-12-06</code>), por isso cada versão entregue pode ser consultada tal como foi entregue. A primeira entrou na <code>master</code> por pull request. Dentro de cada branch, os commits marcam pontos estáveis («checkpoint») ou separam o servidor da aplicação («backend fixes», «data layer changes…»).</p>
+<h3>5.4 Estratégia de integração</h3>
+<p>A integração entre a aplicação e o servidor é a parte mais sensível, porque mudam em conjunto. O contrato entre os dois está escrito em três sítios: a especificação OpenAPI (<code>docs/api/openapi.json</code>), gerada a partir do código do servidor; o <code>backend/README.md</code>, com o protocolo de sincronização e as regras de acesso de cada perfil; e os dados de exemplo, que são os mesmos no servidor e na variante <code>demo</code>. Uma alteração ao servidor só entrava com a formatação, o <code>clippy</code> e os testes de integração a passar. Do lado da aplicação, as duas variantes tinham de compilar, e os testes de <code>DemoSeedRulesTest</code> e <code>DemoSeedTest</code> confirmam que a <code>demo</code> mostra a cada perfil o mesmo que o servidor.</p>
+<h3>5.5 Ferramentas de comunicação e coordenação</h3>
+<p>Sem outros elementos no grupo, a coordenação foi entre o autor e a ferramenta de IA, no Visual Studio Code, com o Claude Code. Os pedidos e as decisões ficaram registados nos documentos do repositório, em particular no <code>backend/README.md</code>, que funciona como a especificação que as duas partes seguem. A comunicação com o docente e as entregas foram feitas pelo Moodle.</p>
+<h3>5.6 Dificuldades de colaboração</h3>
+<ul>
+<li><strong>Trabalhar sozinho num âmbito pensado para um grupo.</strong> Não havia como dividir o trabalho nem quem revisse o código. As revisões feitas com IA cobriram parte disso e encontraram, por exemplo, dados de uma conta que ficavam visíveis à conta seguinte no mesmo telemóvel, e diálogos que fechavam a aplicação depois de rodar o ecrã.</li>
+<li><strong>Manter a aplicação e o servidor alinhados.</strong> Um campo novo no servidor obriga a mudar o DTO, a entidade do Room, o mapeamento, os dados de exemplo da <code>demo</code> e, às vezes, a consulta de visibilidade. Escrever o contrato antes de mexer no código (secção 5.4) evitou a maior parte das divergências.</li>
+<li><strong>Dados de desenvolvimento.</strong> Alterar uma migração do servidor já aplicada impede a API de arrancar na base de dados de desenvolvimento, porque o sqlx confirma a soma de verificação de cada migração. Como ainda não há dados reais, a solução foi recriar a base de dados e voltar a inserir os dados de exemplo.</li>
+</ul>
+<h2 id="6-testes-e-resultados">6. Testes e resultados</h2>
+<h3>6.1 Estratégia de testes</h3>
+<table>
+<thead>
+<tr>
+<th>Nível</th>
+<th>Testes</th>
+<th>O que verifica</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Unitários (JVM)</td>
+<td><code>DemoSeedRulesTest</code> (6), <code>MapPinsTest</code> (4), exemplo (1)</td>
+<td>que os dados de exemplo cumprem as regras do domínio (por exemplo, só cidadãos apoiam, e não as suas próprias ocorrências); que os marcadores do mapa e os filtros estão certos</td>
+</tr>
+<tr>
+<td>Instrumentados</td>
+<td><code>DatabaseTest</code> (3), <code>DemoSeedTest</code> (4), exemplo (1)</td>
+<td>os DAO do Room e que cada perfil vê, na <code>demo</code>, o que o servidor lhe enviaria</td>
+</tr>
+<tr>
+<td>Servidor</td>
+<td>25 testes de integração, 1 unitário</td>
+<td>cada rota da API contra um PostgreSQL real, numa base de dados nova por teste, incluindo as regras de acesso de cada perfil</td>
+</tr>
+<tr>
+<td>Manuais</td>
+<td>os casos da secção 6.3</td>
+<td>o percurso completo, nas duas variantes</td>
+</tr>
+</tbody>
+</table>
+<h3>6.2 Dispositivos e emuladores</h3>
+<p>Os testes manuais correram no emulador do Android Studio (Medium Phone, API 37, x86_64), onde já tinham corrido os testes instrumentados na entrega de 08/11. Os casos do cidadão precisam de uma posição dentro da área do Município Demo dos dados de exemplo, um círculo de 15 km à volta do centro do Porto: no emulador, define-se nos controlos avançados (<em>Extended controls</em>, <em>Location</em>). Na variante <code>full</code>, o servidor correu no mesmo computador, com o PostgreSQL num contentor Docker.</p>
+<h3>6.3 Casos normais, situações-limite e erros</h3>
+<table>
+<thead>
+<tr>
+<th>Tipo</th>
+<th>Caso</th>
+<th>Resultado esperado</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>normal</td>
+<td>Um cidadão reporta um candeeiro apagado no Porto</td>
+<td>a ocorrência vai para o Município Demo, «por triar», e aparece no mapa da assistência a cinzento</td>
+</tr>
+<tr>
+<td>normal</td>
+<td>A assistência faz a triagem e atribui um técnico; o técnico resolve</td>
+<td>o histórico regista as três atualizações; com o filtro «em aberto», o marcador desaparece</td>
+</tr>
+<tr>
+<td>normal</td>
+<td>Outro cidadão abre a mesma ocorrência e toca em «também me afeta»</td>
+<td>o número de apoios sobe um, e o mesmo cidadão não pode apoiar duas vezes</td>
+</tr>
+<tr>
+<td>limite</td>
+<td>Reportar fora da área de qualquer entidade pública</td>
+<td>erro no campo da localização; nada é guardado</td>
+</tr>
+<tr>
+<td>limite</td>
+<td>Várias ocorrências no mesmo local</td>
+<td>um só marcador, com o número de ocorrências; tocar nele deixa escolher qual abrir</td>
+</tr>
+<tr>
+<td>limite</td>
+<td>Ocorrências sem localização</td>
+<td>não aparecem no mapa; um aviso indica quantas são</td>
+</tr>
+<tr>
+<td>limite</td>
+<td>Mapa sem rede nem cache</td>
+<td>fundo liso com os marcadores e um aviso</td>
+</tr>
+<tr>
+<td>limite</td>
+<td>Reportar sem rede, na <code>full</code></td>
+<td>a ocorrência fica guardada como pendente e é enviada quando houver rede</td>
+</tr>
+<tr>
+<td>erro</td>
+<td>«Também me afeta» ou criar conta de cidadão sem rede</td>
+<td>mensagem de falta de ligação; nada muda</td>
+</tr>
+<tr>
+<td>erro</td>
+<td>GPS desligado ao pedir a localização</td>
+<td>mensagem a indicar que não foi possível obter a posição</td>
+</tr>
+<tr>
+<td>erro</td>
+<td>O servidor recusa um anexo (tamanho ou tipo)</td>
+<td>o anexo fica <code>Failed</code> e deixa de ser enviado; os restantes seguem</td>
+</tr>
+<tr>
+<td>erro</td>
+<td>Token expirado, ou renovação recusada</td>
+<td>renova e repete o pedido; se a renovação falhar, a sincronização pára até voltar a entrar</td>
+</tr>
+</tbody>
+</table>
+<h3>6.4 Resultados obtidos e limitações identificadas</h3>
+<p>A 06/12/2026, as variantes <code>demo</code> e <code>full</code> compilam (<code>assembleDemoDebug</code> e <code>assembleFullDebug</code>), e os 11 testes unitários passam nas duas (<code>testDemoDebugUnitTest</code> e <code>testFullDebugUnitTest</code>). No servidor, <code>cargo fmt</code> e <code>clippy</code> não indicam nada, e os 25 testes de integração e o teste unitário passam.</p>
+<p>Limitações identificadas:</p>
+<ul>
+<li>Os mosaicos do mapa precisam de rede da primeira vez; depois, ficam em cache.</li>
+<li>«Também me afeta» e a criação de contas precisam de rede (secção 4.6).</li>
+<li>Os tokens ficam na base de dados local sem cifra adicional.</li>
+<li>A migração do Room é destrutiva: o que estiver por enviar perde-se quando o esquema muda.</li>
+<li>Uma alteração enviada que o servidor recuse por um erro do pedido (4xx) fica pendente, e é enviada outra vez em cada sincronização.</li>
+</ul>
+<h2 id="7-conclusoes-e-trabalho-futuro">7. Conclusões e trabalho futuro</h2>
+<h3>7.1 Grau de cumprimento dos objetivos</h3>
+<p>Os seis objetivos desta versão foram cumpridos. Os cidadãos criam conta, reportam problemas que seguem para a entidade da área e apoiam os dos outros. A assistência faz a triagem e atribui técnicos. O mapa mostra a cada perfil o que lhe é permitido, também sem rede. Dos 17 requisitos funcionais, 11 estão concluídos, 2 parciais e 4 não foram implementados (secção 2.1). Os não implementados são melhorias ao percurso principal, não partes dele.</p>
+<h3>7.2 Conhecimentos técnicos adquiridos</h3>
+<ul>
+<li><strong>Kotlin, corrotinas e Flow</strong>, e o modo como um <code>StateFlow</code> liga o ViewModel à interface. Por exemplo, um <code>StateFlow</code> não volta a emitir um valor igual ao atual, e isso obrigou a comparar o estado dos formulários por identidade.</li>
+<li><strong>Room e SQLite</strong>: relações, transações e consultas reativas, e armadilhas como um UUID guardado como texto nunca ser igual ao mesmo UUID passado como BLOB.</li>
+<li><strong>Sincronização offline-first</strong>: identificadores gerados no cliente, envios idempotentes, ordem das chaves estrangeiras, cursores e novas tentativas com o WorkManager.</li>
+<li><strong>Ciclo de vida do Android</strong>: fragmentos e diálogos recriados depois de uma rotação ou de o sistema terminar o processo, e permissões pedidas no momento em que são precisas.</li>
+<li><strong>Mapas</strong>: MapLibre, fontes GeoJSON, camadas com cores calculadas a partir das propriedades, e um estilo alternativo para quando não há rede.</li>
+</ul>
+<h3>7.3 Limitações da aplicação</h3>
+<p>Além das da secção 6.4, a aplicação não envia notificações, por isso o cidadão só vê as mudanças de estado quando a abre. A API ainda corre localmente, e as fotos ficam no disco da API, o que obriga a uma alteração antes de a alojar num serviço sem disco permanente.</p>
+<h3>7.4 Melhorias e funcionalidades futuras</h3>
+<ul>
+<li>Alojar a API e a base de dados no Neon, como escolhido no estudo de alojamento, e guardar as fotos na base de dados ou num serviço compatível com S3.</li>
+<li>Notificações das mudanças de estado (Firebase Cloud Messaging).</li>
+<li>O passo «já foi reportado?»: antes de criar, mostrar os problemas abertos num raio de algumas dezenas de metros.</li>
+<li>Pesquisa de moradas no mapa e localização no formulário de máquinas.</li>
+<li>Identificar a máquina por código QR.</li>
+<li>Migrações explícitas do Room, tokens guardados com o Android Keystore e View Binding em todos os fragmentos.</li>
+</ul>
+<h2 id="referencias">Referências</h2>
+<ul>
+<li>Android Developers. <em>Guide to app architecture</em>. <a href="https://developer.android.com/topic/architecture">https://developer.android.com/topic/architecture</a></li>
+<li>Android Developers. <em>Save data in a local database using Room</em>. <a href="https://developer.android.com/training/data-storage/room">https://developer.android.com/training/data-storage/room</a></li>
+<li>Android Developers. <em>Task scheduling with WorkManager</em>. <a href="https://developer.android.com/develop/background-work/background-tasks/persistent">https://developer.android.com/develop/background-work/background-tasks/persistent</a></li>
+<li>Android Developers. <em>Kotlin flows on Android</em>. <a href="https://developer.android.com/kotlin/flow">https://developer.android.com/kotlin/flow</a></li>
+<li>Android Developers. <em>Navigation</em>. <a href="https://developer.android.com/guide/navigation">https://developer.android.com/guide/navigation</a></li>
+<li>Android Developers. <em>Request location permissions</em>. <a href="https://developer.android.com/develop/sensors-and-location/location/permissions">https://developer.android.com/develop/sensors-and-location/location/permissions</a></li>
+<li>Android Developers. <em>View binding</em>. <a href="https://developer.android.com/topic/libraries/view-binding">https://developer.android.com/topic/libraries/view-binding</a></li>
+<li>MapLibre. <em>MapLibre Native for Android</em>. <a href="https://maplibre.org/maplibre-native/android/api/">https://maplibre.org/maplibre-native/android/api/</a></li>
+<li>OpenFreeMap. <a href="https://openfreemap.org/">https://openfreemap.org/</a></li>
+<li>Square. <em>Retrofit</em>. <a href="https://square.github.io/retrofit/">https://square.github.io/retrofit/</a></li>
+<li>Tokio. <em>Axum</em>. <a href="https://docs.rs/axum/">https://docs.rs/axum/</a></li>
+<li><em>SQLx</em>. <a href="https://docs.rs/sqlx/">https://docs.rs/sqlx/</a></li>
+<li>Neon. <em>Neon documentation</em>. <a href="https://neon.tech/docs">https://neon.tech/docs</a></li>
+<li>FixTag. <em>Protocolo experimental: persistência local e funcionamento offline</em>, 27/10/2026 (<code>docs/protocolo-experimental.pdf</code>).</li>
+<li>FixTag. <em>Relatório do trabalho prático</em>, 08/11/2026 (<code>docs/report/relatorio.pdf</code>).</li>
+<li>FixTag. <em>Diagrama da estrutura e design</em> e <em>Alojamento da base de dados</em>, 03/12/2026 (<code>docs/wireframe.pdf</code>, <code>docs/alojamento-bd.pdf</code>).</li>
+</ul>
+<h2 id="anexo-a-documentos-e-como-experimentar">Anexo A. Documentos e como experimentar</h2>
+<table>
+<thead>
+<tr>
+<th>Documento</th>
+<th>Onde</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Diagrama da estrutura e design (7 páginas)</td>
+<td><code>docs/wireframe.pdf</code></td>
+</tr>
+<tr>
+<td>Estudo de alojamento da base de dados</td>
+<td><code>docs/alojamento-bd.pdf</code></td>
+</tr>
+<tr>
+<td>Diagrama entidade-relação do servidor</td>
+<td><code>docs/diagrams/er_diagram.html</code></td>
+</tr>
+<tr>
+<td>Especificação da API (OpenAPI)</td>
+<td><code>docs/api/openapi.json</code></td>
+</tr>
+<tr>
+<td>Servidor: arranque, contas de exemplo, regras de acesso</td>
+<td><code>backend/README.md</code></td>
+</tr>
+</tbody>
+</table>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Variante <code>demo</code></th>
+<th>Variante <code>full</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Build variant</td>
+<td><code>demoDebug</code></td>
+<td><code>fullDebug</code></td>
+</tr>
+<tr>
+<td>Servidor</td>
+<td>não precisa</td>
+<td>a API da pasta <code>backend/</code>, com as instruções do <code>backend/README.md</code></td>
+</tr>
+<tr>
+<td>Entrar</td>
+<td>escolher um dos 19 perfis de exemplo</td>
+<td>e-mail e palavra-passe das contas do <code>backend/README.md</code>, ou criar uma conta de cidadão</td>
+</tr>
+<tr>
+<td>Localização do emulador</td>
+<td>no Porto, para reportar como cidadão</td>
+<td>no Porto, para reportar como cidadão</td>
+</tr>
+</tbody>
+</table>
+<h2 id="anexo-b-utilizacao-de-ia-e-de-codigo-externo">Anexo B. Utilização de IA e de código externo</h2>
+<p>Ferramenta: Claude (Anthropic), através do Claude Code.</p>
+<table>
+<thead>
+<tr>
+<th>Parte</th>
+<th>O que foi gerado</th>
+<th>Onde</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Servidor</td>
+<td>todo o código, os testes e a documentação da API, como declarado ao docente</td>
+<td><code>backend/</code>, <code>docs/api/</code></td>
+</tr>
+<tr>
+<td>Aplicação</td>
+<td>revisões do código, explicações e excertos sobre a passagem para vários clientes e fabricantes, a filtragem por perfil e, nesta versão, a sessão, os diálogos e a localização; o código foi integrado e adaptado pelo autor</td>
+<td><code>data/</code>, <code>ui/</code></td>
+</tr>
+<tr>
+<td>Documentos</td>
+<td>estrutura, formatação, scripts de exportação e diagramas; este relatório foi redigido com apoio da ferramenta, a partir do código, dos documentos anteriores e das decisões do autor, e revisto pelo autor</td>
+<td><code>docs/</code></td>
+</tr>
+</tbody>
+</table>
+<p>Ao longo do último ano e meio, quer a nível pessoal que a nível profissional tenho vindo a olhar para este tipo de ferramentas (IA), como muito mais do que um mero chatbot. Por vezes aplico uma dinâmica de colega de equipa como se fosse alguém com quem estivesse a programar em par, por vezes recorro de modo a descobrir onde está o bug, outras vezes dá jeito simplesmente poder trocar ideias de forma objetiva.</p>
+<p>Neste caso aplicam-se todas as opções, mas de maneira diferente daquilo que tem sido o meu uso normal deste tipo de ferramentas. O objetivo traçado desde início tinha sido: o Claude ficava responsável pelo desenvolvimento da API porque esta tecnicamente fica fora do âmbito da disciplina, a tecnologia escolhida para a mesma foi de acordo com a minha experiência dado que, entre projetos pessoais e profissionais, já tenho vários anos de experiência com Rust e algumas das bibliotecas escolhidas nesse lado.</p>
+<p>Do lado da aplicação, escolhi propositadamente o Kotlin porque a minha experiência passada com Android tinha sido exclusivamente Java e React/Native, como nem sempre consegui encontrar explicações sobre o que procurava em motores de busca, acabei por recorrer ao Claude para me ajudar a perceber onde estava o problema em questão, ou para conseguir chegar ao objetivo em mente mais rapidamente.</p>
+<p>Todo o código gerado que tenha sido usado foi testado e estudado de acordo com o objetivo do trabalho de modo a ser compreendido.</p>
+<p>As bibliotecas externas da aplicação estão na secção 4.1. Os dados do mapa são do OpenStreetMap, servidos pela OpenFreeMap.</p>
+<h2 id="anexo-c-wireframes-do-cidadao-e-do-mapa">Anexo C. Wireframes do cidadão e do mapa</h2>
+<figure><img src="img/final-wireframe-cidadao.png" alt="Wireframe do cidadão"><figcaption>Figura 3. O cidadão: mapa inicial e reportar um problema (docs/wireframe.pdf, página 3).</figcaption></figure>
+<figure><img src="img/final-wireframe-mapa.png" alt="Wireframe do mapa"><figcaption>Figura 4. O mapa de cada perfil: cores por gravidade, filtros e cartão de resumo (docs/wireframe.pdf, página 4).</figcaption></figure>
+</body></html>

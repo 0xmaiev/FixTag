@@ -1,28 +1,42 @@
 """Relatório: Markdown -> HTML -> PDF, com o Edge sem janela (ou o Chrome, se não houver Edge).
 
-    python3 docs/report/exportar.py           # relatorio.md -> relatorio.html e relatorio.pdf
-    python3 docs/report/exportar.py --html    # só o HTML, para rever no browser
+    python3 docs/report/exportar.py                      # relatorio.md -> relatorio.html e relatorio.pdf
+    python3 docs/report/exportar.py relatorio-final.md   # o relatório do mini-projeto coletivo (06/12)
+    python3 docs/report/exportar.py --html               # só o HTML, para rever no browser
 
 Corre no WSL e no Windows. O que falta escrever fica [[entre parênteses retos duplos]]: sai
 realçado a amarelo no PDF e listado no terminal, com o número da linha. Uma imagem que ainda não
 existe em img/ sai como um retângulo tracejado com o nome do ficheiro.
+
+Usa o pacote markdown (pip install markdown) ou, sem ele, o markdown-it-py (python3-markdown-it no
+Ubuntu), que dá o mesmo HTML para o que os relatórios usam.
 """
+import glob
 import html
 import os
 import re
 import shutil
 import subprocess
 import sys
+import unicodedata
 from pathlib import Path
 
-import markdown
+try:
+    import markdown
+except ImportError:
+    markdown = None
 
 HERE = Path(__file__).resolve().parent
-SRC = HERE / "relatorio.md"
-OUT_HTML = HERE / "relatorio.html"
-OUT_PDF = HERE / "relatorio.pdf"
-TITLE = "FixTag: relatório do trabalho prático"
-FOOTER = "FixTag · Relatório do trabalho prático"
+ARGS = [a for a in sys.argv[1:] if not a.startswith("--")]
+SRC = HERE / (ARGS[0] if ARGS else "relatorio.md")
+OUT_HTML = SRC.with_suffix(".html")
+OUT_PDF = SRC.with_suffix(".pdf")
+# título e rodapé de cada relatório
+TITLES = {
+    "relatorio": ("FixTag: relatório do trabalho prático", "FixTag · Relatório do trabalho prático"),
+    "relatorio-final": ("FixTag: relatório do mini-projeto coletivo", "FixTag · Relatório do mini-projeto coletivo"),
+}
+TITLE, FOOTER = TITLES.get(SRC.stem, TITLES["relatorio"])
 
 BROWSERS = [
     "/mnt/c/Program Files (x86)/Microsoft/Edge/Application/msedge.exe",  # WSL
@@ -30,6 +44,9 @@ BROWSERS = [
     r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",     # Windows
     r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
 ]
+# quando o Edge fica só na pasta EdgeCore, a meio de uma atualização: a versão mais recente
+BROWSERS += sorted(glob.glob("/mnt/c/Program Files (x86)/Microsoft/EdgeCore/*/msedge.exe"), reverse=True)
+BROWSERS += sorted(glob.glob(r"C:\Program Files (x86)\Microsoft\EdgeCore\*\msedge.exe"), reverse=True)
 
 CSS = """
 @page {
@@ -100,12 +117,41 @@ figure.diagram .missing { aspect-ratio: 2 / 1; }
 """
 
 
+def slugify(value):
+    # como o da extensão toc do markdown, para as ligações do índice serem as mesmas
+    value = unicodedata.normalize("NFKD", value).encode("ascii", "ignore").decode("ascii")
+    value = re.sub(r"[^\w\s-]", "", value).strip().lower()
+    return re.sub(r"[-\s]+", "-", value)
+
+
+def render_markdown_it(text):
+    # o mesmo que as extensões tables, fenced_code e toc (só os h2) do pacote markdown
+    from markdown_it import MarkdownIt
+
+    body = MarkdownIt("commonmark", {"html": True}).enable("table").render(text)
+    entries = []
+
+    def heading(match):
+        title = re.sub(r"<[^>]+>", "", match.group(1))
+        slug = slugify(html.unescape(title))
+        entries.append((slug, title))
+        return f'<h2 id="{slug}">{match.group(1)}</h2>'
+
+    body = re.sub(r"<h2>(.*?)</h2>", heading, body)
+    items = "".join(f'<li><a href="#{slug}">{title}</a></li>' for slug, title in entries)
+    toc = f'<div class="toc"><span class="toctitle">Índice</span><ul>{items}</ul></div>'
+    return body.replace("<p>[TOC]</p>", toc)
+
+
 def convert(text):
-    body = markdown.markdown(
-        text,
-        extensions=["tables", "fenced_code", "sane_lists", "toc"],
-        extension_configs={"toc": {"title": "Índice", "toc_depth": "2-2"}},
-    )
+    if markdown is not None:
+        body = markdown.markdown(
+            text,
+            extensions=["tables", "fenced_code", "sane_lists", "toc"],
+            extension_configs={"toc": {"title": "Índice", "toc_depth": "2-2"}},
+        )
+    else:
+        body = render_markdown_it(text)
     body = re.sub(r"\[\[(.+?)\]\]", r'<span class="todo">\1</span>', body)
 
     missing = []
