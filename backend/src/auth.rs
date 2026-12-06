@@ -113,7 +113,10 @@ pub enum Scope {
     /// have been assigned, including past assignments, and the machines the manufacturer made.
     /// Incremental sync can't tell a phone to forget an incident, so a reassignment mustn't
     /// hide it.
-    Technician { user_id: Uuid, organization_id: Uuid },
+    Technician {
+        user_id: Uuid,
+        organization_id: Uuid,
+    },
     /// A citizen: every public incident (owned by a public entity) and their own reports, and
     /// the equipment public entities own, so a QR code can be looked up offline.
     Citizen(Uuid),

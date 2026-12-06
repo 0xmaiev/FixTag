@@ -243,7 +243,8 @@ pub async fn rename_organization(
         .ok_or(Error::NotFound)?;
     let own_gestor = Some(organization.id) == user.organization_id && user.role == UserRole::Gestor;
     // visible and not the caller's own means it's linked to the caller's organization
-    let serves_it = organization.kind == OrganizationKind::Cliente && user.is_manufacturer_support();
+    let serves_it =
+        organization.kind == OrganizationKind::Cliente && user.is_manufacturer_support();
     if !(own_gestor || serves_it) {
         return Err(Error::Forbidden(
             "only its gestor or a manufacturer that serves it can rename it".into(),

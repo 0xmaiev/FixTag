@@ -1,6 +1,6 @@
 use utoipa::{
-    Modify,OpenApi,
-    openapi::security::{HttpAuthScheme,HttpBuilder,SecurityScheme},
+    Modify, OpenApi,
+    openapi::security::{HttpAuthScheme, HttpBuilder, SecurityScheme},
 };
 #[derive(OpenApi)]
 #[openapi(
@@ -44,7 +44,7 @@ pub struct ApiDoc;
 struct BearerAuth;
 
 impl Modify for BearerAuth {
-    fn modify(&self,openapi: &mut utoipa::openapi::OpenApi) {
+    fn modify(&self, openapi: &mut utoipa::openapi::OpenApi) {
         openapi
             .components
             .get_or_insert_with(Default::default)

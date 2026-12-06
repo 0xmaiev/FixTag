@@ -1,5 +1,7 @@
 use {
-    crate::models::{Attachment, IncidentCategory, IncidentSeverity, IncidentStatus, IncidentUpdate},
+    crate::models::{
+        Attachment, IncidentCategory, IncidentSeverity, IncidentStatus, IncidentUpdate,
+    },
     chrono::{DateTime, Utc},
     serde::{Deserialize, Serialize},
     uuid::Uuid,

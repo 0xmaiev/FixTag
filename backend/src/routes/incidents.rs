@@ -114,7 +114,9 @@ pub async fn fetch_incident_by_id(
     Path(id): Path<Uuid>,
 ) -> Result<Json<Incident>> {
     ensure_incident_access(&state.db, &user, id).await?;
-    let incident = load_incident(&state.db, &user, id).await?.ok_or(Error::NotFound)?;
+    let incident = load_incident(&state.db, &user, id)
+        .await?
+        .ok_or(Error::NotFound)?;
     Ok(Json(incident))
 }
 
@@ -155,7 +157,8 @@ pub async fn fetch_incidents(
            JOIN users u ON u.id = i.author_id
            LEFT JOIN users assignee ON assignee.id = i.assigned_to
           WHERE ",
-        incident_scope!(),        " AND ($5::incident_status IS NULL OR i.status = $5)
+        incident_scope!(),
+        " AND ($5::incident_status IS NULL OR i.status = $5)
             AND ($6::incident_severity IS NULL OR i.severity = $6)
             AND ($7::uuid IS NULL OR i.machine_id = $7)
             AND ($8::uuid IS NULL OR i.assigned_to = $8)
@@ -781,7 +784,11 @@ async fn load_incident(db: &PgPool, viewer: &CurrentUser, id: Uuid) -> Result<Op
 /// Fills in attachments, updates and supports with one query each, whatever the number of
 /// incidents. A citizen looking at someone else's report doesn't get who reported it or its
 /// history, only what's needed to recognise the problem: description, photos, place, status.
-async fn load_children(db: &PgPool, viewer: &CurrentUser, incidents: &mut [Incident]) -> Result<()> {
+async fn load_children(
+    db: &PgPool,
+    viewer: &CurrentUser,
+    incidents: &mut [Incident],
+) -> Result<()> {
     if incidents.is_empty() {
         return Ok(());
     }
