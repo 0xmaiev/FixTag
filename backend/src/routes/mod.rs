@@ -1,4 +1,5 @@
 pub mod attachments;
+pub mod citizens;
 pub mod devices;
 pub mod health;
 pub mod incidents;
@@ -10,10 +11,12 @@ pub mod technicians;
 pub mod users;
 
 pub use attachments::fetch_attachment;
+pub use citizens::register_citizen;
 pub use devices::register_token;
 pub use health::health;
 pub use incidents::{
-    add_attachment, create_incident, fetch_incident_by_id, fetch_incidents, update_incident,
+    add_attachment, create_incident, fetch_incident_by_id, fetch_incidents, support_incident,
+    update_incident, withdraw_support,
 };
 pub use login::login;
 pub use machines::{create_machine, fetch_machines};
@@ -81,6 +84,10 @@ pub fn router(state: Arc<AppState>) -> Router {
         )
         .route("/incidents/{id}/update", post(update_incident))
         .route(
+            "/incidents/{id}/support",
+            put(support_incident).delete(withdraw_support),
+        )
+        .route(
             "/incidents/{id}/attachments/{attachment_id}",
             put(add_attachment).layer(DefaultBodyLimit::max(state.max_upload_bytes)),
         )
@@ -91,6 +98,7 @@ pub fn router(state: Arc<AppState>) -> Router {
         .route("/openapi.json", get(|| async { Json(ApiDoc::openapi()) }))
         // auth
         .route("/login", post(login))
+        .route("/citizens", post(register_citizen))
         .route("/refresh", post(refresh))
         .merge(protected)
         .layer(TraceLayer::new_for_http())

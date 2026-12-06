@@ -41,7 +41,10 @@ data class Machine(
     @ColumnInfo(name = "created_at")
     val createdAt: Instant,
     @ColumnInfo(name = "sync_status", defaultValue = "Pending")
-    val syncStatus: SyncStatus = SyncStatus.Pending // Default to pending
+    val syncStatus: SyncStatus = SyncStatus.Pending, // Default to pending
+    // where it is, so its incidents can go on the map even when reported without GPS
+    val latitude: Double? = null,
+    val longitude: Double? = null,
 ) {
     companion object {
         fun create(id: Uuid, organizationId: Uuid,
@@ -98,18 +101,25 @@ interface MachineDao {
         FROM machine
         WHERE (:client IS NULL OR machine.organization_id = :client)
           AND (:manufacturer IS NULL OR machine.manufacturer = :manufacturer)
+          AND (NOT :publicOnly OR machine.organization_id IN (
+                  SELECT id FROM organization WHERE kind = 'EntidadePublica'))
         ORDER BY machine.serial_number
     """)
-    fun observeVisibleWithStats(client: Uuid?, manufacturer: Uuid?, since: Instant): Flow<List<MachineWithStats>>
+    fun observeVisibleWithStats(
+        client: Uuid?, manufacturer: Uuid?, publicOnly: Boolean, since: Instant,
+    ): Flow<List<MachineWithStats>>
 
-    // the same machines without the counts, for the incident form
+    // the same machines without the counts, for the incident form. publicOnly is for a citizen,
+    // who only sees the equipment public entities own (the server's machine_scope!)
     @Query("""
         SELECT * FROM machine
          WHERE (:client IS NULL OR organization_id = :client)
            AND (:manufacturer IS NULL OR manufacturer = :manufacturer)
+           AND (NOT :publicOnly OR organization_id IN (
+                   SELECT id FROM organization WHERE kind = 'EntidadePublica'))
          ORDER BY serial_number
     """)
-    fun observeVisible(client: Uuid?, manufacturer: Uuid?): Flow<List<Machine>>
+    fun observeVisible(client: Uuid?, manufacturer: Uuid?, publicOnly: Boolean): Flow<List<Machine>>
 
     @Query("SELECT * FROM machine WHERE id = :id")
     suspend fun get(id: Uuid): Machine?

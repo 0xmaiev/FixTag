@@ -19,6 +19,19 @@ android {
         versionName = "1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        // MapLibre's map renderer is native code, about 13 MB for each processor type. Phones
+        // from recent years are 64-bit ARM and the emulator is x86_64; the two 32-bit types
+        // would add about 23 MB to an APK that goes into the repository
+        ndk {
+            abiFilters += listOf("arm64-v8a", "x86_64")
+        }
+
+        // the API the full app talks to. By default a server on this computer, as the emulator
+        // sees it; a hosted one goes in gradle.properties or on the command line, outside the
+        // code: ./gradlew assembleFullRelease -Pfixtag.apiUrl=https://...
+        val apiUrl = providers.gradleProperty("fixtag.apiUrl").getOrElse("http://10.0.2.2:8090")
+        buildConfigField("String", "API_URL", "\"$apiUrl\"")
     }
 
     buildTypes {
@@ -101,6 +114,7 @@ dependencies {
     implementation(libs.retrofit.converter.gson)
     implementation(libs.gson)
     implementation(libs.coil)
+    implementation(libs.maplibre.android)
 
     testImplementation(libs.junit)
 

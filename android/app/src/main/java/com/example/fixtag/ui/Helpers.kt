@@ -18,6 +18,7 @@ import android.widget.ImageView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
+import androidx.annotation.ColorRes
 import androidx.annotation.StringRes
 import androidx.core.content.ContextCompat
 import androidx.core.view.isVisible
@@ -30,6 +31,8 @@ import coil3.load
 import com.example.fixtag.BuildConfig
 import com.example.fixtag.R
 import com.example.fixtag.data.Repository
+import com.example.fixtag.data.model.IncidentAndMachine
+import com.example.fixtag.data.model.IncidentCategory
 import com.example.fixtag.data.model.IncidentSeverity
 import com.example.fixtag.data.model.IncidentStatus
 import com.example.fixtag.data.model.User
@@ -67,15 +70,73 @@ fun UserRole.label(): Int = when (this) {
     UserRole.Tecnico -> R.string.role_technician
     UserRole.Assistencia -> R.string.role_assistance
     UserRole.Gestor -> R.string.role_manager
+    UserRole.Cidadao -> R.string.role_citizen
+}
+
+@StringRes
+fun IncidentSeverity.label(): Int = when (this) {
+    IncidentSeverity.Low -> R.string.severity_low
+    IncidentSeverity.Medium -> R.string.severity_medium
+    IncidentSeverity.Critical -> R.string.severity_critical
+}
+
+@StringRes
+fun IncidentCategory.label(): Int = when (this) {
+    IncidentCategory.Lighting -> R.string.category_lighting
+    IncidentCategory.Pavement -> R.string.category_pavement
+    IncidentCategory.StreetFurniture -> R.string.category_street_furniture
+    IncidentCategory.Cleaning -> R.string.category_cleaning
+    IncidentCategory.Signage -> R.string.category_signage
+    IncidentCategory.Other -> R.string.category_other
+}
+
+// the two lines that say what an incident is about, in the list and the detail screen: its
+// machine's model and serial number, or the category and address of a problem in a public space
+fun showSubject(data: IncidentAndMachine, title: TextView, subtitle: TextView) {
+    val machine = data.machine
+    if (machine != null) {
+        title.text = machine.model
+        subtitle.text = machine.serialNumber
+    } else {
+        title.setText(data.incident.category?.label() ?: R.string.category_other)
+        subtitle.text = data.incident.address.orEmpty()
+    }
+    subtitle.isVisible = subtitle.text.isNotEmpty()
+}
+
+// the map's pin colours, as in the wireframe. Staff see the severity, in a darker grey than the
+// badge's until triaged, so it shows on the map
+@ColorRes
+fun IncidentSeverity?.pinColor(): Int = when (this) {
+    null -> R.color.untriaged_pin
+    IncidentSeverity.Low -> R.color.grey_blue
+    IncidentSeverity.Medium -> R.color.yellow
+    IncidentSeverity.Critical -> R.color.red
+}
+
+// citizens follow a report's status, so their pins and badges are coloured by it
+@ColorRes
+fun IncidentStatus.color(): Int = when (this) {
+    IncidentStatus.Received -> R.color.status_received
+    IncidentStatus.Analysis -> R.color.status_analysis
+    IncidentStatus.Resolved -> R.color.status_resolved
+}
+
+fun TextView.showStatus(status: IncidentStatus) {
+    setText(status.label())
+    setBackgroundColor(ContextCompat.getColor(context, status.color()))
+    setTextColor(ContextCompat.getColor(context, R.color.white))
 }
 
 fun Context.recentIncidentsText(count: Int): String =
     if (count == 0) getString(R.string.machine_no_recent_incidents)
     else resources.getQuantityString(R.plurals.machine_history_summary, count, count)
 
-// one place for how a severity looks, shared by the list and the detail screen
-fun TextView.showSeverity(severity: IncidentSeverity) {
+// one place for how a severity looks, shared by the list and the detail screen. A citizen's
+// report has none until support staff triage it
+fun TextView.showSeverity(severity: IncidentSeverity?) {
     val (label, background, textColor) = when (severity) {
+        null -> Triple(R.string.severity_untriaged, R.color.light_grey, R.color.black)
         IncidentSeverity.Low -> Triple(R.string.severity_low, R.color.grey_blue, R.color.black)
         IncidentSeverity.Medium -> Triple(R.string.severity_medium, R.color.yellow, R.color.black)
         IncidentSeverity.Critical -> Triple(R.string.severity_critical, R.color.red, R.color.white)

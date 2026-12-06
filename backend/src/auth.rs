@@ -27,81 +27,119 @@ use {
 #[derive(Debug, Clone)]
 pub struct CurrentUser {
     pub id: Uuid,
-    pub organization_id: Uuid,
-    pub organization_kind: OrganizationKind,
+    /// `None` only for citizens, [`Tokens::verify_access_token`] rejects anything else
+    pub organization_id: Option<Uuid>,
+    pub organization_kind: Option<OrganizationKind>,
     pub role: UserRole,
     pub must_change_password: bool,
 }
 
 impl CurrentUser {
-    pub fn is_manufacturer(&self) -> bool {
-        matches!(self.organization_kind, OrganizationKind::Fabricante)
+    pub fn is_citizen(&self) -> bool {
+        self.role == UserRole::Cidadao
     }
 
-    /// A manufacturer's support staff and its gestor triage incidents: they change the status,
-    /// assign technicians, and register clients and machines.
+    /// The caller's organization and its kind, a 403 for citizens, who have none.
+    pub fn organization(&self) -> Result<(Uuid, OrganizationKind)> {
+        match (self.organization_id, self.organization_kind) {
+            (Some(id), Some(kind)) => Ok((id, kind)),
+            _ => Err(Error::Forbidden(
+                "citizens don't belong to an organization".into(),
+            )),
+        }
+    }
+
+    /// Support staff and the gestor of the organization handling incidents, a manufacturer or a
+    /// public entity: they triage, change the status and assign technicians.
     pub fn is_support(&self) -> bool {
-        self.is_manufacturer() && matches!(self.role, UserRole::Assistencia | UserRole::Gestor)
+        matches!(
+            self.organization_kind,
+            Some(OrganizationKind::Fabricante | OrganizationKind::EntidadePublica)
+        ) && matches!(self.role, UserRole::Assistencia | UserRole::Gestor)
+    }
+
+    /// A manufacturer's support staff and gestor, who also register clients and machines.
+    pub fn is_manufacturer_support(&self) -> bool {
+        self.organization_kind == Some(OrganizationKind::Fabricante) && self.is_support()
+    }
+
+    /// Whether the caller triages the incidents `handled_by` handles. A public entity's staff
+    /// see the incidents on the equipment it owns, but the manufacturer handles those.
+    pub fn handles(&self, handled_by: Uuid) -> bool {
+        self.is_support() && self.organization_id == Some(handled_by)
     }
 
     pub fn scope(&self) -> Scope {
-        match (self.organization_kind, self.role) {
-            (OrganizationKind::Cliente, _) => Scope::Client(self.organization_id),
-            (OrganizationKind::Fabricante, UserRole::Tecnico) => Scope::Technician {
+        match (self.role, self.organization_kind, self.organization_id) {
+            (UserRole::Cidadao, _, _) => Scope::Citizen(self.id),
+            (_, Some(OrganizationKind::Cliente), Some(id)) => Scope::Client(id),
+            (UserRole::Tecnico, Some(_), Some(id)) => Scope::Technician {
                 user_id: self.id,
-                manufacturer_id: self.organization_id,
+                organization_id: id,
             },
-            (OrganizationKind::Fabricante, _) => Scope::Manufacturer(self.organization_id),
+            (_, Some(OrganizationKind::EntidadePublica), Some(id)) => Scope::PublicEntity(id),
+            (_, Some(OrganizationKind::Fabricante), Some(id)) => Scope::Manufacturer(id),
+            // staff always have an organization, verify_access_token checks it, so this only
+            // keeps the match exhaustive: what a citizen sees is public anyway
+            _ => Scope::Citizen(self.id),
         }
     }
 
     /// Accounts are always created in the creator's own organization: a gestor creates any of
-    /// its roles, support staff only technicians.
+    /// its roles, support staff only technicians. Citizens sign up on their own.
     pub fn can_create(&self, role: UserRole) -> bool {
-        match self.role {
-            UserRole::Gestor => role.belongs_to(self.organization_kind),
-            UserRole::Assistencia => role == UserRole::Tecnico,
-            UserRole::Operador | UserRole::Tecnico => false,
+        match (self.role, self.organization_kind) {
+            (UserRole::Gestor, Some(kind)) => role.belongs_to(kind),
+            (UserRole::Assistencia, Some(_)) => role == UserRole::Tecnico,
+            _ => false,
         }
     }
 }
 
 /// What a user can see. Queries filter machines with [`machine_scope!`](crate::machine_scope)
 /// and incidents with [`incident_scope!`](crate::incident_scope), binding the values of
-/// [`Scope::client`], [`Scope::manufacturer`] and [`Scope::technician`] as `$1` to `$3`.
+/// [`Scope::client`], [`Scope::manufacturer`], [`Scope::technician`] and [`Scope::citizen`] as
+/// `$1` to `$4` (`$1` to `$3` for machines, without the technician).
 #[derive(Debug, Clone, Copy)]
 pub enum Scope {
     /// A client's staff: the client's machines, whoever made them, and their incidents.
     Client(Uuid),
     /// A manufacturer's support staff and gestor: the machines it made, at every client.
     Manufacturer(Uuid),
-    /// A manufacturer's technician: its machines, but only the incidents they reported or have
-    /// been assigned, including past assignments. Incremental sync can't tell a phone to forget
-    /// an incident, so a reassignment mustn't hide it.
+    /// A public entity's support staff and gestor: the problems in its public spaces and the
+    /// equipment it owns, whoever made it, with their incidents.
+    PublicEntity(Uuid),
+    /// A manufacturer's or a public entity's technician: only the incidents they reported or
+    /// have been assigned, including past assignments, and the machines the manufacturer made.
+    /// Incremental sync can't tell a phone to forget an incident, so a reassignment mustn't
+    /// hide it.
     Technician {
         user_id: Uuid,
-        manufacturer_id: Uuid,
+        organization_id: Uuid,
     },
+    /// A citizen: every public incident (owned by a public entity) and their own reports, and
+    /// the equipment public entities own, so a QR code can be looked up offline.
+    Citizen(Uuid),
 }
 
 impl Scope {
-    /// Only what this client owns.
+    /// Only what this organization owns, a client or a public entity.
     pub fn client(self) -> Option<Uuid> {
         match self {
-            Self::Client(id) => Some(id),
-            Self::Manufacturer(_) | Self::Technician { .. } => None,
+            Self::Client(id) | Self::PublicEntity(id) => Some(id),
+            Self::Manufacturer(_) | Self::Technician { .. } | Self::Citizen(_) => None,
         }
     }
 
-    /// Only what this manufacturer made.
+    /// Only the machines this manufacturer made, and the incidents this organization handles.
     pub fn manufacturer(self) -> Option<Uuid> {
         match self {
             Self::Manufacturer(id)
             | Self::Technician {
-                manufacturer_id: id,
+                organization_id: id,
                 ..
             } => Some(id),
-            Self::Client(_) => None,
+            Self::Client(_) | Self::PublicEntity(_) | Self::Citizen(_) => None,
         }
     }
 
@@ -109,24 +147,35 @@ impl Scope {
     pub fn technician(self) -> Option<Uuid> {
         match self {
             Self::Technician { user_id, .. } => Some(user_id),
-            Self::Client(_) | Self::Manufacturer(_) => None,
+            _ => None,
+        }
+    }
+
+    /// Only public incidents and this citizen's own, and only public entities' equipment.
+    pub fn citizen(self) -> Option<Uuid> {
+        match self {
+            Self::Citizen(id) => Some(id),
+            _ => None,
         }
     }
 }
 
-/// [`Scope`] filter on `machines m`, with `$1` and `$2` bound to [`Scope::client`] and
-/// [`Scope::manufacturer`]. A literal, for `concat!`.
+/// [`Scope`] filter on `machines m`, with `$1` to `$3` bound to [`Scope::client`],
+/// [`Scope::manufacturer`] and [`Scope::citizen`]. A literal, for `concat!`.
 #[macro_export]
 macro_rules! machine_scope {
     () => {
         "($1::uuid IS NULL OR m.organization_id = $1)
-            AND ($2::uuid IS NULL OR m.manufacturer_id = $2)"
+            AND ($2::uuid IS NULL OR m.manufacturer_id = $2)
+            AND ($3::uuid IS NULL OR m.organization_id IN (
+                    SELECT id FROM organizations WHERE kind = 'entidade_publica'))"
     };
 }
 
-/// [`Scope`] filter on `incidents i`, with `$1` to `$3` bound to [`Scope::client`],
-/// [`Scope::manufacturer`] and [`Scope::technician`]. A literal, for `concat!`. Every assignment
-/// is an `incident_updates` row, so the `EXISTS` also covers the current one.
+/// [`Scope`] filter on `incidents i`, with `$1` to `$4` bound to [`Scope::client`],
+/// [`Scope::manufacturer`], [`Scope::technician`] and [`Scope::citizen`]. A literal, for
+/// `concat!`. Every assignment is an `incident_updates` row, so the `EXISTS` also covers the
+/// current one.
 #[macro_export]
 macro_rules! incident_scope {
     () => {
@@ -134,15 +183,18 @@ macro_rules! incident_scope {
             AND ($2::uuid IS NULL OR i.handled_by = $2)
             AND ($3::uuid IS NULL OR i.author_id = $3 OR EXISTS (
                     SELECT 1 FROM incident_updates iu
-                     WHERE iu.incident_id = i.id AND iu.assigned_to = $3))"
+                     WHERE iu.incident_id = i.id AND iu.assigned_to = $3))
+            AND ($4::uuid IS NULL OR i.author_id = $4 OR i.organization_id IN (
+                    SELECT id FROM organizations WHERE kind = 'entidade_publica'))"
     };
 }
 
 #[derive(Debug, Serialize, Deserialize)]
 struct Claims {
     sub: Uuid,
-    org: Uuid,
-    org_kind: OrganizationKind,
+    /// `null` for citizens
+    org: Option<Uuid>,
+    org_kind: Option<OrganizationKind>,
     role: UserRole,
     #[serde(default)]
     must_change_password: bool,
@@ -194,6 +246,13 @@ impl Tokens {
         let claims = jsonwebtoken::decode::<Claims>(token, &self.decoding, &validation)
             .ok()?
             .claims;
+        // only citizens go without an organization, the database has the same rule
+        let citizen = claims.role == UserRole::Cidadao;
+        if citizen != (claims.org.is_none() && claims.org_kind.is_none())
+            || claims.org.is_some() != claims.org_kind.is_some()
+        {
+            return None;
+        }
         Some(CurrentUser {
             id: claims.sub,
             organization_id: claims.org,

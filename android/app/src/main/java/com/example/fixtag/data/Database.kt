@@ -10,6 +10,8 @@ import com.example.fixtag.data.model.Attachment
 import com.example.fixtag.data.model.AttachmentDao
 import com.example.fixtag.data.model.Incident
 import com.example.fixtag.data.model.IncidentDao
+import com.example.fixtag.data.model.IncidentSupport
+import com.example.fixtag.data.model.IncidentSupportDao
 import com.example.fixtag.data.model.IncidentUpdate
 import com.example.fixtag.data.model.IncidentUpdateDao
 import com.example.fixtag.data.model.Machine
@@ -27,7 +29,7 @@ import com.example.fixtag.data.model.SyncStateDao
 
 const val DATABASE_NAME = "database"
 
-@Database(version = 2,
+@Database(version = 4,
     entities = [
         Auth::class,
         Organization::class,
@@ -38,6 +40,7 @@ const val DATABASE_NAME = "database"
         Attachment::class,
         Machine::class,
         SyncState::class,
+        IncidentSupport::class,
     ],
     exportSchema = true,
     autoMigrations = []
@@ -91,4 +94,7 @@ abstract class Database : RoomDatabase() {
 
     // SyncStateDao is a class annotated with @Dao.
     abstract fun getSyncStateDao(): SyncStateDao
+
+    // IncidentSupportDao is a class annotated with @Dao, the demo flavor's only.
+    abstract fun getIncidentSupportDao(): IncidentSupportDao
 }

@@ -34,7 +34,10 @@ import androidx.recyclerview.widget.RecyclerView
 import com.example.fixtag.FixTag
 import com.example.fixtag.R
 import com.example.fixtag.data.model.AttachmentKind
+import com.example.fixtag.data.model.IncidentCategory
 import com.example.fixtag.data.model.IncidentSeverity
+import com.example.fixtag.data.model.OrganizationKind
+import com.example.fixtag.data.model.isCitizen
 import com.example.fixtag.ui.ItemViewModelFactory
 import com.example.fixtag.ui.MACHINE_ID_KEY
 import com.example.fixtag.ui.SELECT_MACHINE_REQUEST_KEY
@@ -52,8 +55,11 @@ import com.google.android.gms.tasks.Task
 import com.google.android.material.appbar.MaterialToolbar
 import com.google.android.material.chip.ChipGroup
 import com.google.android.material.snackbar.Snackbar
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
+import java.util.Locale
+import kotlin.math.roundToInt
 
 class NewIncidentFragment : Fragment() {
 
@@ -76,7 +82,7 @@ class NewIncidentFragment : Fragment() {
         }
 
     private val locationPermission = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted ->
-        if (granted.all { kv -> kv.value }) grabLocation() else permissionDenied(R.string.location_permission_needed)
+        if (granted.values.any { it }) grabLocation() else permissionDenied(R.string.location_permission_needed)
     }
     private val cameraPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) capturePhoto() else permissionDenied(R.string.camera_permission_needed)
@@ -106,6 +112,12 @@ class NewIncidentFragment : Fragment() {
     private lateinit var selectMachine: Button
     private lateinit var description: EditText
     private lateinit var severityChips: ChipGroup
+    private lateinit var subjectKind: ChipGroup
+    private lateinit var categoryChips: ChipGroup
+    private lateinit var categoryTitle: TextView
+    private lateinit var address: EditText
+    private lateinit var locationTitle: TextView
+    private lateinit var locationValue: TextView
     private lateinit var attachmentAdapter: AttachmentAdapter
     private lateinit var recyclerView: RecyclerView
     private lateinit var locationProvider: FusedLocationProviderClient
@@ -115,6 +127,24 @@ class NewIncidentFragment : Fragment() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+    }
+
+    private val categories = mapOf(
+        R.id.categoryLightingChip to IncidentCategory.Lighting,
+        R.id.categoryPavementChip to IncidentCategory.Pavement,
+        R.id.categoryStreetFurnitureChip to IncidentCategory.StreetFurniture,
+        R.id.categoryCleaningChip to IncidentCategory.Cleaning,
+        R.id.categorySignageChip to IncidentCategory.Signage,
+        R.id.categoryOtherChip to IncidentCategory.Other,
+    )
+
+    private fun isPublicSpace() = subjectKind.checkedChipId == R.id.publicSpaceChip
+
+    // a machine's incident shows the machine; a problem in a public space, its category and address
+    private fun showSubjectSections() {
+        val publicSpace = isPublicSpace()
+        requireView().findViewById<View>(R.id.associatedMachineLayout).isVisible = !publicSpace
+        requireView().findViewById<View>(R.id.categorySectionLayout).isVisible = publicSpace
     }
 
     override fun onCreateView(
@@ -138,7 +168,16 @@ class NewIncidentFragment : Fragment() {
         serialNumber = view.findViewById(R.id.serialNumber)
         description = view.findViewById(R.id.description)
         severityChips = view.findViewById(R.id.severity)
+        subjectKind = view.findViewById(R.id.subjectKind)
+        categoryChips = view.findViewById(R.id.category)
+        categoryTitle = view.findViewById(R.id.categorySectionTitle)
+        address = view.findViewById(R.id.address)
+        locationTitle = view.findViewById(R.id.geolocationSectionTitle)
+        locationValue = view.findViewById(R.id.locationValue)
         recyclerView = view.findViewById(R.id.attachments)
+
+        subjectKind.setOnCheckedStateChangeListener { _, _ -> showSubjectSections() }
+        showSubjectSections()
 
         attachmentAdapter = AttachmentAdapter(
             onOpen = { item ->
@@ -155,7 +194,7 @@ class NewIncidentFragment : Fragment() {
         // select associated machine
         selectMachine.setOnClickListener {
             // shown as this fragment's child, so the result comes back here
-            MachineSelectDialogFragment(viewModel.machine.value).show(childFragmentManager,
+            MachineSelectDialogFragment.newInstance(viewModel.machine.value).show(childFragmentManager,
                 SELECT_MACHINE_REQUEST_KEY
             )
         }
@@ -186,7 +225,13 @@ class NewIncidentFragment : Fragment() {
                 R.id.severityMediumChip -> IncidentSeverity.Medium
                 else -> IncidentSeverity.Critical
             }
-            viewModel.submit(description.text.toString(), severity)
+            viewModel.submit(
+                description.text.toString(),
+                severity,
+                isPublicSpace(),
+                categories[categoryChips.checkedChipId],
+                address.text.toString(),
+            )
         }
         // set listener for result from ´MachineSelectDialogFragment`
         childFragmentManager.setFragmentResultListener(
@@ -203,6 +248,31 @@ class NewIncidentFragment : Fragment() {
                     viewModel.form.collect { form ->
                         description.error = form.descriptionError?.let { getString(it) }
                         model.error = form.machineError?.let { getString(it) }
+                        categoryTitle.error = form.categoryError?.let { getString(it) }
+                        locationTitle.error = form.locationError?.let { getString(it) }
+                        // the location's error says why on its own: no entity covers that place
+                        form.locationError?.let { Snackbar.make(requireView(), it, Snackbar.LENGTH_LONG).show() }
+                    }
+                }
+                launch {
+                    viewModel.reporter.filterNotNull().collect { user ->
+                        val publicSpaces = user.isCitizen || user.organizationKind == OrganizationKind.EntidadePublica
+                        // everyone else only reports machines, so there's nothing to choose
+                        if (!publicSpaces) subjectKind.check(R.id.machineChip)
+                        subjectKind.isVisible = publicSpaces && viewModel.editing.value == null
+                        // a citizen's report waits for support staff to triage it
+                        requireView().findViewById<View>(R.id.severityLayout).isVisible = !user.isCitizen
+                    }
+                }
+                launch {
+                    combine(viewModel.latitude, viewModel.longitude, viewModel.accuracyM) { lat, lng, accuracy ->
+                        if (lat == null || lng == null) getString(R.string.no_location)
+                        // always with a decimal point: a comma would read as the separator
+                        else getString(R.string.location_value,
+                            String.format(Locale.ROOT, "%.5f, %.5f", lat, lng), (accuracy ?: 0f).roundToInt())
+                    }.collect { text ->
+                        locationValue.text = text
+                        if (viewModel.latitude.value != null) locationTitle.error = null
                     }
                 }
                 launch {
@@ -234,13 +304,19 @@ class NewIncidentFragment : Fragment() {
                     viewModel.editing.filterNotNull().collect { incident ->
                         toolbar.setTitle(R.string.edit_incident_fragment_title)
                         selectMachine.isVisible = false  // the server keeps it on its machine (409)
+                        // and a problem in a public space stays one
+                        subjectKind.check(if (incident.machineId == null) R.id.publicSpaceChip else R.id.machineChip)
+                        subjectKind.isVisible = false
                         if (viewModel.takePrefill()) {
                             description.setText(incident.description)
                             severityChips.check(when (incident.severity) {
                                 IncidentSeverity.Low -> R.id.severityLowChip
                                 IncidentSeverity.Medium -> R.id.severityMediumChip
                                 IncidentSeverity.Critical -> R.id.severityCriticalChip
+                                null -> R.id.severityMediumChip  // a citizen's report, not triaged yet
                             })
+                            categories.entries.find { it.value == incident.category }?.let { categoryChips.check(it.key) }
+                            address.setText(incident.address)
                         }
                     }
                 }
@@ -276,7 +352,7 @@ class NewIncidentFragment : Fragment() {
         if (ContextCompat.checkSelfPermission(context,
                 Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED &&
             ContextCompat.checkSelfPermission(context,
-                Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ) {
+                Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED ) {
 
             val locationRequest = CurrentLocationRequest.Builder()
                 .setPriority(Priority.PRIORITY_HIGH_ACCURACY) // Request precise GPS coordinates
@@ -287,8 +363,11 @@ class NewIncidentFragment : Fragment() {
                 Log.d("NewIncidentFragment", "Error getting location: $res")
                 Toast.makeText(context, R.string.failed_to_get_location, Toast.LENGTH_SHORT).show()
             }
-            locationTask?.addOnSuccessListener { res ->
-                Log.d("NewIncidentFragment", "Got location lat: ${res.latitude} long: ${res.longitude}")
+            locationTask?.addOnSuccessListener { res: Location? ->
+                if (res == null) {
+                    Toast.makeText(context, R.string.failed_to_get_location, Toast.LENGTH_SHORT).show()
+                    return@addOnSuccessListener
+                }
                 viewModel.setGeolocationInfo(res.latitude, res.longitude, res.accuracy)
             }
         }

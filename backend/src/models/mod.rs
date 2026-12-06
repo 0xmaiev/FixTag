@@ -30,6 +30,9 @@ pub use user::User;
 pub enum OrganizationKind {
     Cliente,
     Fabricante,
+    /// A municipality, for example: handles the problems citizens report in the public spaces
+    /// of its area, and can own equipment made by a manufacturer, like a client
+    EntidadePublica,
 }
 
 #[derive(
@@ -54,14 +57,18 @@ pub enum UserRole {
     Assistencia,
     /// Manages their organization's people, and can do everything the rest of its staff can
     Gestor,
+    /// Anyone who signed up to report problems in public spaces, belongs to no organization
+    Cidadao,
 }
 
 impl UserRole {
-    /// Roles each kind of organization has, the database enforces the same rule.
+    /// Roles each kind of organization has, the database enforces the same rule. Citizens
+    /// belong to none.
     pub fn belongs_to(self, kind: OrganizationKind) -> bool {
         match kind {
             OrganizationKind::Cliente => matches!(self, Self::Operador | Self::Gestor),
-            OrganizationKind::Fabricante => {
+            // a public entity has the same staff as a manufacturer
+            OrganizationKind::Fabricante | OrganizationKind::EntidadePublica => {
                 matches!(self, Self::Assistencia | Self::Tecnico | Self::Gestor)
             }
         }
@@ -85,6 +92,28 @@ pub enum IncidentSeverity {
     Baixa,
     Media,
     Critica,
+}
+
+#[derive(
+    Debug,
+    Clone,
+    Copy,
+    PartialEq,
+    Eq,
+    serde::Serialize,
+    serde::Deserialize,
+    sqlx::Type,
+    utoipa::ToSchema,
+)]
+#[sqlx(type_name = "incident_category", rename_all = "snake_case")]
+#[serde(rename_all = "snake_case")]
+pub enum IncidentCategory {
+    Iluminacao,
+    Pavimento,
+    MobiliarioUrbano,
+    Limpeza,
+    Sinalizacao,
+    Outro,
 }
 
 #[derive(

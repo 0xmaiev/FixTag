@@ -15,7 +15,7 @@ import androidx.navigation.ui.setupWithNavController
 import com.example.fixtag.FixTag
 import com.example.fixtag.R
 import com.example.fixtag.data.model.creatableRoles
-import com.example.fixtag.data.model.isSupport
+import com.example.fixtag.data.model.isManufacturerSupport
 import com.example.fixtag.ui.login.LoginActivity
 import com.google.android.material.bottomnavigation.BottomNavigationView
 import kotlinx.coroutines.launch
@@ -66,6 +66,10 @@ class MainActivity : AppCompatActivity() {
                         Log.d("MainActivity", "Changing view to display incidents")
                         prepareNavigationGraph(R.id.incidents)
                     }
+                    is MainViewModel.NavigationState.GoToMap -> {
+                        Log.d("MainActivity", "Changing view to display the map")
+                        prepareNavigationGraph(R.id.map)
+                    }
                 }
             }
         }
@@ -74,12 +78,12 @@ class MainActivity : AppCompatActivity() {
 
     private fun prepareNavigationGraph(startDestination: Int) {
         navController.graph = navController.navInflater.inflate(R.navigation.nav_graph).apply {
-            setStartDestination(startDestination)  // operators start on machines, everyone else on incidents
+            setStartDestination(startDestination)  // operators start on machines, citizens on the map, the rest on incidents
         }
         bottomNavigationView.setupWithNavController(navController)
         val user = viewModel.user.value
         // only a manufacturer's support staff register clients (POST /clients is theirs alone)
-        bottomNavigationView.menu.findItem(R.id.organizations).isVisible = user?.isSupport == true
+        bottomNavigationView.menu.findItem(R.id.organizations).isVisible = user?.isManufacturerSupport == true
         // gestores create their organization's accounts, assistência its technicians
         bottomNavigationView.menu.findItem(R.id.members).isVisible =
             user?.creatableRoles?.isNotEmpty() == true

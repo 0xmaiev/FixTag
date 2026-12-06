@@ -7,6 +7,9 @@
     <fragment android:id="@+id/incidents"
         android:name="com.example.fixtag.ui.fragments.IncidentsFragment"
         android:label="@string/incidents_fragment_title" />
+    <fragment android:id="@+id/map"
+        android:name="com.example.fixtag.ui.fragments.MapFragment"
+        android:label="@string/map_fragment_title" />
     <fragment android:id="@+id/machines"
         android:name="com.example.fixtag.ui.fragments.MachinesFragment"
         android:label="@string/machines_fragment_title" />

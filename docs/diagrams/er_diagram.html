@@ -2276,7 +2276,7 @@ body[data-not-sent] > #vis-container ~ #not-sent {
 #erd svg.erDiagram .row-rect-even path,
 #erd svg.erDiagram .row-rect-even rect { stroke: none !important; }
 </style>
-<h2 class="sr-only">Diagrama entidade-relação do FixTag com organizações, utilizadores, máquinas, ocorrências, anexos e atualizações de estado.</h2>
+<h2 class="sr-only">Diagrama entidade-relação do FixTag com organizações (clientes, fabricantes e entidades públicas), utilizadores, máquinas, ocorrências, anexos, atualizações de estado e apoios dos cidadãos.</h2>
 <div id="erd"></div>
 <script type="module">
 import mermaid from 'https://esm.sh/mermaid@11/dist/mermaid.esm.min.mjs';
@@ -2296,61 +2296,91 @@ mermaid.initialize({
   },
 });
 const { svg } = await mermaid.render('erd-svg', `erDiagram
-  ORGANIZATION ||--o{ USER : tem
+  ORGANIZATION |o--o{ USER : emprega
+  ORGANIZATION ||--o{ CLIENT_MANUFACTURER : "é cliente"
+  ORGANIZATION ||--o{ CLIENT_MANUFACTURER : "é fabricante"
   ORGANIZATION ||--o{ MACHINE : possui
-  MACHINE ||--o{ INCIDENT : regista
+  ORGANIZATION ||--o{ MACHINE : fabrica
+  ORGANIZATION ||--o{ INCIDENT : "é dona"
+  ORGANIZATION ||--o{ INCIDENT : trata
+  MACHINE |o--o{ INCIDENT : regista
   USER ||--o{ INCIDENT : reporta
-  USER |o--o{ INCIDENT : trata
+  USER |o--o{ INCIDENT : "é atribuído a"
   INCIDENT ||--o{ ATTACHMENT : tem
   INCIDENT ||--o{ INCIDENT_UPDATE : tem
   USER ||--o{ INCIDENT_UPDATE : escreve
+  INCIDENT ||--o{ INCIDENT_SUPPORT : recebe
+  USER ||--o{ INCIDENT_SUPPORT : apoia
   ORGANIZATION {
     uuid id PK
     text name
-    text kind "cliente ou fabricante"
+    text kind "cliente, fabricante ou entidade_publica"
+    text nif "único"
+    double area_latitude "centro da área, só entidades públicas"
+    double area_longitude
+    real area_radius_km
+  }
+  CLIENT_MANUFACTURER {
+    uuid client_id PK, FK "cliente ou entidade pública"
+    uuid manufacturer_id PK, FK
   }
   USER {
     uuid id PK
-    uuid organization_id FK
+    uuid organization_id FK "nulo para cidadãos"
     text name
-    text email
+    text email "único"
     text password_hash
-    text role "operador, tecnico, assistencia"
+    text role "operador, gestor, assistencia, tecnico, cidadao"
+    bool must_change_password "palavra-passe temporária"
   }
   MACHINE {
-    uuid id PK
-    uuid organization_id FK
-    text serial_number
+    uuid id PK "gerado na app"
+    uuid organization_id FK "dono, cliente ou entidade pública"
+    uuid manufacturer_id FK "quem a fez e lhe dá assistência"
+    text serial_number "único, é o que o QR codifica"
     text model
-    text qr_code
-  }
-  INCIDENT {
-    uuid id PK "gerado no cliente"
-    uuid machine_id FK
-    uuid author_id FK
-    text description
-    text severity "baixa, media, critica"
-    text status "recebida, em_analise, resolvida"
-    uuid assigned_to FK "técnico atribuído pela assistência"
     double latitude
     double longitude
-    timestamptz created_at
-    timestamptz updated_at
+  }
+  INCIDENT {
+    uuid id PK "gerado na app"
+    uuid organization_id FK "dono"
+    uuid handled_by FK "quem trata"
+    uuid machine_id FK "nulo num espaço público"
+    uuid author_id FK
+    text description
+    text severity "baixa, media, critica, nula até à triagem"
+    text status "recebida, em_analise, resolvida"
+    text category "só em espaços públicos"
+    text address
+    uuid assigned_to FK "técnico atribuído"
+    double latitude
+    double longitude
+    real accuracy_m
+    timestamptz reported_at "relógio do telemóvel"
+    timestamptz updated_at "cursor da sincronização"
   }
   ATTACHMENT {
-    uuid id PK
+    uuid id PK "gerado na app"
     uuid incident_id FK
     text kind "foto, audio, video"
+    text content_type
     text storage_key
-    int size_bytes
+    bigint size_bytes
   }
   INCIDENT_UPDATE {
-    uuid id PK
+    uuid id PK "gerado na app"
     uuid incident_id FK
     uuid author_id FK
     text message
     text new_status
+    text new_severity "triagem"
     uuid assigned_to FK
+    timestamptz created_at
+  }
+  INCIDENT_SUPPORT {
+    uuid incident_id PK, FK
+    uuid user_id PK, FK "cidadão, também me afeta"
     timestamptz created_at
   }`);
 document.getElementById('erd').innerHTML = svg;

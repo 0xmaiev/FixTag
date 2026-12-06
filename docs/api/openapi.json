@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "FixTag API",
-    "description": "Incident reporting for industrial machines. Clients own machines made by one or more manufacturers, and each manufacturer's staff only see the machines it made and their incidents. Errors are returned as `{\"error\": \"...\"}` with a 4xx/5xx status.",
+    "description": "Incident reporting for industrial machines and public spaces. Clients own machines made by one or more manufacturers, and each manufacturer's staff only see the machines it made and their incidents. Citizens report problems in public spaces, which go to the public entity whose area they are in, and see every public incident without who reported it. Errors are returned as `{\"error\": \"...\"}` with a 4xx/5xx status.",
     "license": {
       "name": ""
     },
@@ -58,21 +58,21 @@
                 "schema": {
                   "type": "string",
                   "format": "binary",
-                  "description": "Raw file bytes, only used to document binary bodies."
+                  "description": "Raw file bytes,only used to document binary bodies."
                 }
               },
               "audio/*": {
                 "schema": {
                   "type": "string",
                   "format": "binary",
-                  "description": "Raw file bytes, only used to document binary bodies."
+                  "description": "Raw file bytes,only used to document binary bodies."
                 }
               },
               "video/*": {
                 "schema": {
                   "type": "string",
                   "format": "binary",
-                  "description": "Raw file bytes, only used to document binary bodies."
+                  "description": "Raw file bytes,only used to document binary bodies."
                 }
               }
             }
@@ -94,12 +94,63 @@
         ]
       }
     },
+    "/citizens": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "POST, creates a citizen's account and logs them in. The only open sign-up: the accounts of\norganizations are created by their gestor, with a temporary password. There's no email\nverification, like for the rest of the accounts.",
+        "operationId": "register_citizen",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CitizenSignUp"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Signed up and logged in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Empty name, invalid email, or a password shorter than 8 characters",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Email already in use",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/clients": {
       "post": {
         "tags": [
           "organizations"
         ],
-        "summary": "POST, registers a client together with its first gestor. When the NIF is already registered\n(the client buys from another manufacturer too) it only links the caller's organization to\nit, and nothing else about the client changes. Only a manufacturer's support staff.\nOnline only: the NIF decides which organization the client is, so the server has to answer.",
+        "summary": "POST, registers a client together with its first gestor. When the NIF is already registered\n(the client buys from another manufacturer too) it only links the caller's organization to\nit, and nothing else about the client changes. A public entity's NIF links it the same way,\nso the manufacturer can register the entity's equipment. Only a manufacturer's support staff.\nOnline only: the NIF decides which organization the client is, so the server has to answer.",
         "operationId": "register_client",
         "requestBody": {
           "content": {
@@ -351,6 +402,7 @@
           "incidents"
         ],
         "summary": "PUT, creates the incident with the client's id, safe to retry. Sending it again later\nedits the descriptive fields, which only the author can do.",
+        "description": "With a `machine_id`, the incident goes to the support staff of the machine's manufacturer.\nWithout one it's a problem in a public space: it needs a `category` and a location, and goes\nto the public entity whose area contains the location (the citizen's report) or to the\ncaller's own public entity (its staff).",
         "operationId": "create_incident",
         "parameters": [
           {
@@ -396,7 +448,7 @@
             }
           },
           "400": {
-            "description": "Unknown machine or invalid fields",
+            "description": "Unknown machine, invalid fields, no severity from staff, or no public entity covers the location",
             "content": {
               "application/json": {
                 "schema": {
@@ -478,21 +530,21 @@
               "schema": {
                 "type": "string",
                 "format": "binary",
-                "description": "Raw file bytes, only used to document binary bodies."
+                "description": "Raw file bytes,only used to document binary bodies."
               }
             },
             "image/*": {
               "schema": {
                 "type": "string",
                 "format": "binary",
-                "description": "Raw file bytes, only used to document binary bodies."
+                "description": "Raw file bytes,only used to document binary bodies."
               }
             },
             "video/*": {
               "schema": {
                 "type": "string",
                 "format": "binary",
-                "description": "Raw file bytes, only used to document binary bodies."
+                "description": "Raw file bytes,only used to document binary bodies."
               }
             }
           },
@@ -515,6 +567,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Attachment"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A citizen adding to someone else's report",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -544,6 +606,134 @@
           },
           "415": {
             "description": "Content-Type isn't image, audio or video",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/incidents/{id}/support": {
+      "put": {
+        "tags": [
+          "incidents"
+        ],
+        "summary": "PUT, «também me afeta»: a citizen backs an incident someone else already reported, instead\nof reporting it again. Safe to repeat. Returns the incident with the new count.",
+        "operationId": "support_incident",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Incident"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The caller reported it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not a citizen",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "incidents"
+        ],
+        "summary": "DELETE, withdraws the caller's «também me afeta». Safe to repeat.",
+        "operationId": "withdraw_support",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Incident"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The caller reported it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not a citizen",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
             "content": {
               "application/json": {
                 "schema": {
@@ -610,7 +800,7 @@
             }
           },
           "400": {
-            "description": "Nothing to append, or assigned_to isn't a technician of the manufacturer handling it",
+            "description": "Nothing to append, or assigned_to isn't a technician of the organization handling it",
             "content": {
               "application/json": {
                 "schema": {
@@ -620,7 +810,7 @@
             }
           },
           "403": {
-            "description": "Status change by someone other than its support staff or assigned technician, or assignment by someone other than its support staff",
+            "description": "Status change by someone other than its support staff or assigned technician, assignment or severity by someone other than its support staff, or a citizen writing on someone else's report",
             "content": {
               "application/json": {
                 "schema": {
@@ -701,7 +891,7 @@
         "tags": [
           "machines"
         ],
-        "summary": "Machines visible to the caller: every machine of their client, whoever made it, or the ones\ntheir manufacturer made, at every client. Small enough to cache whole in Room, so QR lookups\nalso work offline.",
+        "summary": "Machines visible to the caller: every machine of their client or public entity, whoever\nmade it, or the ones their manufacturer made, at every client. A citizen sees the equipment\npublic entities own. Small enough to cache whole in Room, so QR lookups also work offline.",
         "operationId": "fetch_machines",
         "parameters": [
           {
@@ -740,7 +930,7 @@
         "tags": [
           "machines"
         ],
-        "summary": "PUT, registers a machine the caller's manufacturer made, at a client it serves, with the id\ngenerated by the app, like incidents, so it can be registered offline. Sending it again edits\nthe serial number and model. Only a manufacturer's support staff can.",
+        "summary": "PUT, registers a machine the caller's manufacturer made, at a client or public entity it\nserves, with the id generated by the app, like incidents, so it can be registered offline.\nSending it again edits the serial number, model and location. Only a manufacturer's support\nstaff can.",
         "operationId": "create_machine",
         "parameters": [
           {
@@ -786,7 +976,7 @@
             }
           },
           "400": {
-            "description": "Empty fields, or organization_id isn't a client the caller's manufacturer serves",
+            "description": "Empty fields, a location without both coordinates, or organization_id isn't a client the caller's manufacturer serves",
             "content": {
               "application/json": {
                 "schema": {
@@ -883,7 +1073,7 @@
         "tags": [
           "organizations"
         ],
-        "summary": "The visible organizations: the caller's own, plus the manufacturers it buys from (for a\nclient) or the clients it serves (for a manufacturer). Small enough to cache whole, e.g. to\nname a machine's owner and manufacturer, or to pick the client of a new machine.",
+        "summary": "The visible organizations: the caller's own, plus the manufacturers it buys from (for a\nclient or a public entity) or the clients it serves (for a manufacturer). Small enough to\ncache whole, e.g. to name a machine's owner and manufacturer, or to pick the client of a new\nmachine. A citizen gets every public entity with its area, so the app can tell offline which\none a report goes to.",
         "operationId": "fetch_organizations",
         "responses": {
           "200": {
@@ -1026,7 +1216,7 @@
         "tags": [
           "technicians"
         ],
-        "summary": "The technicians of the caller's manufacturer, who its support staff can assign incidents\nto, least busy first.",
+        "summary": "The technicians of the caller's manufacturer or public entity, who its support staff can\nassign incidents to, least busy first.",
         "operationId": "fetch_technicians",
         "responses": {
           "200": {
@@ -1042,7 +1232,7 @@
             }
           },
           "403": {
-            "description": "Not a manufacturer's support staff",
+            "description": "Not support staff of a manufacturer or a public entity",
             "content": {
               "application/json": {
                 "schema": {
@@ -1064,7 +1254,7 @@
         "tags": [
           "users"
         ],
-        "summary": "The people in the caller's organization, e.g. for a gestor's team screen.",
+        "summary": "The people in the caller's organization, e.g. for a gestor's team screen. A citizen, who\nbelongs to none, only gets themselves.",
         "operationId": "fetch_users",
         "responses": {
           "200": {
@@ -1197,6 +1387,26 @@
           "video"
         ]
       },
+      "CitizenSignUp": {
+        "type": "object",
+        "required": [
+          "name",
+          "email",
+          "password"
+        ],
+        "properties": {
+          "email": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "password": {
+            "type": "string",
+            "description": "At least 8 characters"
+          }
+        }
+      },
       "ClientInput": {
         "type": "object",
         "required": [
@@ -1275,15 +1485,13 @@
           "id",
           "organization_id",
           "handled_by",
-          "machine_id",
-          "author_id",
-          "author_name",
           "description",
-          "severity",
           "status",
           "reported_at",
           "created_at",
           "updated_at",
+          "supports",
+          "supported_by_me",
           "attachments",
           "updates"
         ],
@@ -1294,6 +1502,13 @@
               "null"
             ],
             "format": "float"
+          },
+          "address": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Where it is, as the reporter described it, e.g. a street and number"
           },
           "assigned_to": {
             "type": [
@@ -1316,11 +1531,29 @@
             }
           },
           "author_id": {
-            "type": "string",
-            "format": "uuid"
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "`null` when a citizen sees someone else's report, citizens never see who reported it"
           },
           "author_name": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "category": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/IncidentCategory",
+                "description": "Only for a problem in a public space"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "created_at": {
             "type": "string",
@@ -1333,7 +1566,7 @@
           "handled_by": {
             "type": "string",
             "format": "uuid",
-            "description": "The organization whose support staff take it, the machine's manufacturer"
+            "description": "The organization whose support staff take it: the machine's manufacturer, or the public\nentity for a problem in a public space"
           },
           "id": {
             "type": "string",
@@ -1355,13 +1588,17 @@
             "format": "double"
           },
           "machine_id": {
-            "type": "string",
-            "format": "uuid"
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "`null` for a problem in a public space, which has a category and a location instead"
           },
           "organization_id": {
             "type": "string",
             "format": "uuid",
-            "description": "The client that owns the machine"
+            "description": "Who owns the machine or, without one, the public entity whose public space it is. The\nincident is public when this is a public entity"
           },
           "reported_at": {
             "type": "string",
@@ -1369,30 +1606,56 @@
             "description": "Device clock at the moment the incident was created, possibly offline"
           },
           "severity": {
-            "$ref": "#/components/schemas/IncidentSeverity"
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/IncidentSeverity",
+                "description": "`null` until support staff triage a citizen's report"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "status": {
             "$ref": "#/components/schemas/IncidentStatus"
           },
+          "supported_by_me": {
+            "type": "boolean",
+            "description": "Whether the caller is one of them"
+          },
+          "supports": {
+            "type": "integer",
+            "format": "int64",
+            "description": "How many citizens said «também me afeta»"
+          },
           "updated_at": {
             "type": "string",
             "format": "date-time",
-            "description": "Bumped by any change, including new updates and attachments"
+            "description": "Bumped by any change, including new updates, attachments and supports"
           },
           "updates": {
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/IncidentUpdate"
             },
-            "description": "Status history and messages, oldest first"
+            "description": "Status history and messages, oldest first. Empty when a citizen sees someone else's report"
           }
         }
+      },
+      "IncidentCategory": {
+        "type": "string",
+        "enum": [
+          "iluminacao",
+          "pavimento",
+          "mobiliario_urbano",
+          "limpeza",
+          "sinalizacao",
+          "outro"
+        ]
       },
       "IncidentInput": {
         "type": "object",
         "required": [
-          "machine_id",
-          "severity",
           "reported_at"
         ],
         "properties": {
@@ -1402,6 +1665,24 @@
               "null"
             ],
             "format": "float"
+          },
+          "address": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Where it is, as the reporter would describe it, e.g. a street and number"
+          },
+          "category": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/IncidentCategory",
+                "description": "Only for a problem in a public space, and required then"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "description": {
             "type": "string",
@@ -1413,7 +1694,7 @@
               "null"
             ],
             "format": "double",
-            "description": "Send latitude and longitude together, or neither"
+            "description": "Send latitude and longitude together, or neither. Required for a problem in a public\nspace: it decides which public entity the report goes to"
           },
           "longitude": {
             "type": [
@@ -1423,8 +1704,12 @@
             "format": "double"
           },
           "machine_id": {
-            "type": "string",
-            "format": "uuid"
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "The machine, e.g. found by the serial number in its QR code. Leave it out for a problem in\na public space, which needs a `category` and a location instead"
           },
           "reported_at": {
             "type": "string",
@@ -1432,7 +1717,15 @@
             "description": "Device clock when the incident was created"
           },
           "severity": {
-            "$ref": "#/components/schemas/IncidentSeverity"
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/IncidentSeverity",
+                "description": "Required from staff. Ignored from citizens: support staff set it when they triage"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       },
@@ -1527,6 +1820,17 @@
               "null"
             ]
           },
+          "new_severity": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/IncidentSeverity",
+                "description": "Severity set by this entry, when support staff triage a citizen's report"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "new_status": {
             "oneOf": [
               {
@@ -1548,7 +1852,7 @@
               "null"
             ],
             "format": "uuid",
-            "description": "Technician to hand the incident to, replacing any previous one. Only support staff can\nassign, and only to a `tecnico` of the manufacturer handling the incident"
+            "description": "Technician to hand the incident to, replacing any previous one. Only support staff can\nassign, and only to a `tecnico` of the organization handling the incident"
           },
           "id": {
             "type": [
@@ -1562,6 +1866,17 @@
             "type": [
               "string",
               "null"
+            ]
+          },
+          "new_severity": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/IncidentSeverity",
+                "description": "Sets the severity, e.g. when triaging a citizen's report. Only the support staff of the\norganization handling it"
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "new_status": {
@@ -1611,6 +1926,21 @@
             "type": "string",
             "format": "uuid"
           },
+          "latitude": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "Where it is, if known. Puts the incidents reported without GPS on the map"
+          },
+          "longitude": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
           "manufacturer_id": {
             "type": "string",
             "format": "uuid",
@@ -1622,7 +1952,7 @@
           "organization_id": {
             "type": "string",
             "format": "uuid",
-            "description": "The client that owns it"
+            "description": "The client or public entity that owns it"
           },
           "serial_number": {
             "type": "string",
@@ -1638,13 +1968,28 @@
           "model"
         ],
         "properties": {
+          "latitude": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "Where it is, optional, send both or neither"
+          },
+          "longitude": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
           "model": {
             "type": "string"
           },
           "organization_id": {
             "type": "string",
             "format": "uuid",
-            "description": "The client that owns the machine, one the caller's manufacturer serves. Can't change\nlater. The manufacturer is always the caller's organization"
+            "description": "The client or public entity that owns the machine, one the caller's manufacturer serves.\nCan't change later. The manufacturer is always the caller's organization"
           },
           "serial_number": {
             "type": "string",
@@ -1697,6 +2042,28 @@
           "created_at"
         ],
         "properties": {
+          "area_latitude": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "Centre of a public entity's area, the reports in public spaces inside it go to the\nentity. `null` for other kinds"
+          },
+          "area_longitude": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "area_radius_km": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "float"
+          },
           "created_at": {
             "type": "string",
             "format": "date-time"
@@ -1732,7 +2099,8 @@
         "type": "string",
         "enum": [
           "cliente",
-          "fabricante"
+          "fabricante",
+          "entidade_publica"
         ]
       },
       "PasswordChange": {
@@ -1836,8 +2204,6 @@
         "type": "object",
         "required": [
           "id",
-          "organization_id",
-          "organization_kind",
           "name",
           "email",
           "role",
@@ -1864,12 +2230,23 @@
             "type": "string"
           },
           "organization_id": {
-            "type": "string",
-            "format": "uuid"
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "`null` only for citizens"
           },
           "organization_kind": {
-            "$ref": "#/components/schemas/OrganizationKind",
-            "description": "Which side the user works for, the client or the manufacturer"
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/OrganizationKind",
+                "description": "Which side the user works for: a client, a manufacturer or a public entity. `null` only\nfor citizens"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "role": {
             "$ref": "#/components/schemas/UserRole"
@@ -1882,7 +2259,8 @@
           "operador",
           "tecnico",
           "assistencia",
-          "gestor"
+          "gestor",
+          "cidadao"
         ]
       }
     },

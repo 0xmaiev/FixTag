@@ -17,7 +17,7 @@ import com.example.fixtag.AppViewModelFactory
 import com.example.fixtag.BuildConfig
 import com.example.fixtag.FixTag
 import com.example.fixtag.R
-import com.example.fixtag.data.model.isSupport
+import com.example.fixtag.data.model.isManufacturerSupport
 import com.example.fixtag.ui.adapters.OrganizationAdapter
 import com.example.fixtag.ui.confirmDeletePending
 import com.example.fixtag.ui.main.MainViewModel
@@ -90,7 +90,8 @@ class OrganizationsFragment : Fragment() {
             mainViewModel.switchProfile()
         }
         showPendingCount(view, mainViewModel.pendingCount)
-        showFor(newOrganization, mainViewModel.user) { it.isSupport }
+        // only a manufacturer's support staff, not a public entity's
+        showFor(newOrganization, mainViewModel.user) { it.isManufacturerSupport }
         showLogout(switchProfileButton)
     }
 

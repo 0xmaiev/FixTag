@@ -4,6 +4,7 @@ use {
         auth::CurrentUser,
         error::{Error, ErrorBody},
         models::{Organization, OrganizationKind, UserRole, organization::valid_nif},
+        organization_columns,
         routes::users::{CreatedMember, insert_member},
         state::State as AppState,
     },
@@ -59,8 +60,10 @@ pub struct OrganizationInput {
 }
 
 /// The visible organizations: the caller's own, plus the manufacturers it buys from (for a
-/// client) or the clients it serves (for a manufacturer). Small enough to cache whole, e.g. to
-/// name a machine's owner and manufacturer, or to pick the client of a new machine.
+/// client or a public entity) or the clients it serves (for a manufacturer). Small enough to
+/// cache whole, e.g. to name a machine's owner and manufacturer, or to pick the client of a new
+/// machine. A citizen gets every public entity with its area, so the app can tell offline which
+/// one a report goes to.
 #[utoipa::path(
     get,
     path = "/organizations",
@@ -72,21 +75,37 @@ pub async fn fetch_organizations(
     State(state): State<Arc<AppState>>,
     Extension(user): Extension<CurrentUser>,
 ) -> Result<Json<Vec<Organization>>> {
-    let organizations = sqlx::query_as::<_, Organization>(concat!(
-        "SELECT o.id, o.name, o.kind, o.nif, o.created_at FROM organizations o WHERE ",
-        visible_organizations!(),
-        " ORDER BY o.name"
-    ))
-    .bind(user.organization_id)
-    .fetch_all(&state.db)
-    .await?;
+    let organizations = match user.organization_id {
+        Some(organization_id) => {
+            sqlx::query_as::<_, Organization>(concat!(
+                "SELECT ",
+                organization_columns!(),
+                " FROM organizations o WHERE ",
+                visible_organizations!(),
+                " ORDER BY o.name"
+            ))
+            .bind(organization_id)
+            .fetch_all(&state.db)
+            .await?
+        }
+        None => {
+            sqlx::query_as::<_, Organization>(concat!(
+                "SELECT ",
+                organization_columns!(),
+                " FROM organizations o WHERE o.kind = 'entidade_publica' ORDER BY o.name"
+            ))
+            .fetch_all(&state.db)
+            .await?
+        }
+    };
 
     Ok(Json(organizations))
 }
 
 /// POST, registers a client together with its first gestor. When the NIF is already registered
 /// (the client buys from another manufacturer too) it only links the caller's organization to
-/// it, and nothing else about the client changes. Only a manufacturer's support staff.
+/// it, and nothing else about the client changes. A public entity's NIF links it the same way,
+/// so the manufacturer can register the entity's equipment. Only a manufacturer's support staff.
 /// Online only: the NIF decides which organization the client is, so the server has to answer.
 #[utoipa::path(
     post,
@@ -107,11 +126,12 @@ pub async fn register_client(
     Extension(user): Extension<CurrentUser>,
     Json(input): Json<ClientInput>,
 ) -> Result<(StatusCode, Json<ClientRegistration>)> {
-    if !user.is_support() {
+    if !user.is_manufacturer_support() {
         return Err(Error::Forbidden(
             "only a manufacturer's support staff can register clients".into(),
         ));
     }
+    let (manufacturer_id, _) = user.organization()?;
     let nif = input.nif.trim();
     if !valid_nif(nif) {
         return Err(Error::BadRequest(
@@ -124,12 +144,13 @@ pub async fn register_client(
     }
 
     let mut tx = state.db.begin().await?;
-    let inserted = sqlx::query_as::<_, Organization>(
-        "INSERT INTO organizations (name, kind, nif)
+    let inserted = sqlx::query_as::<_, Organization>(concat!(
+        "INSERT INTO organizations AS o (name, kind, nif)
          VALUES ($1, 'cliente', $2)
          ON CONFLICT (nif) DO NOTHING
-         RETURNING id, name, kind, nif, created_at",
-    )
+         RETURNING ",
+        organization_columns!()
+    ))
     .bind(name)
     .bind(nif)
     .fetch_optional(&mut *tx)
@@ -149,13 +170,15 @@ pub async fn register_client(
             (organization, Some(manager))
         }
         None => {
-            let organization = sqlx::query_as::<_, Organization>(
-                "SELECT id, name, kind, nif, created_at FROM organizations WHERE nif = $1",
-            )
+            let organization = sqlx::query_as::<_, Organization>(concat!(
+                "SELECT ",
+                organization_columns!(),
+                " FROM organizations o WHERE o.nif = $1"
+            ))
             .bind(nif)
             .fetch_one(&mut *tx)
             .await?;
-            if organization.kind != OrganizationKind::Cliente {
+            if organization.kind == OrganizationKind::Fabricante {
                 return Err(Error::Conflict("that NIF belongs to a manufacturer".into()));
             }
             (organization, None)
@@ -163,12 +186,13 @@ pub async fn register_client(
     };
 
     sqlx::query(
-        "INSERT INTO client_manufacturers (client_id, manufacturer_id)
-         VALUES ($1, $2)
+        "INSERT INTO client_manufacturers (client_id, client_kind, manufacturer_id)
+         VALUES ($1, $2, $3)
          ON CONFLICT DO NOTHING",
     )
     .bind(organization.id)
-    .bind(user.organization_id)
+    .bind(organization.kind)
+    .bind(manufacturer_id)
     .execute(&mut *tx)
     .await?;
     tx.commit().await?;
@@ -217,19 +241,20 @@ pub async fn rename_organization(
     let organization = visible_organization(&state.db, &user, id)
         .await?
         .ok_or(Error::NotFound)?;
-    let own_gestor = organization.id == user.organization_id && user.role == UserRole::Gestor;
+    let own_gestor = Some(organization.id) == user.organization_id && user.role == UserRole::Gestor;
     // visible and not the caller's own means it's linked to the caller's organization
-    let serves_it = organization.kind == OrganizationKind::Cliente && user.is_support();
+    let serves_it =
+        organization.kind == OrganizationKind::Cliente && user.is_manufacturer_support();
     if !(own_gestor || serves_it) {
         return Err(Error::Forbidden(
             "only its gestor or a manufacturer that serves it can rename it".into(),
         ));
     }
 
-    let organization = sqlx::query_as::<_, Organization>(
-        "UPDATE organizations SET name = $2 WHERE id = $1
-         RETURNING id, name, kind, nif, created_at",
-    )
+    let organization = sqlx::query_as::<_, Organization>(concat!(
+        "UPDATE organizations AS o SET name = $2 WHERE o.id = $1 RETURNING ",
+        organization_columns!()
+    ))
     .bind(id)
     .bind(name)
     .fetch_one(&state.db)
@@ -242,12 +267,15 @@ async fn visible_organization(
     user: &CurrentUser,
     id: Uuid,
 ) -> Result<Option<Organization>> {
+    let (organization_id, _) = user.organization()?;
     Ok(sqlx::query_as::<_, Organization>(concat!(
-        "SELECT o.id, o.name, o.kind, o.nif, o.created_at FROM organizations o WHERE ",
+        "SELECT ",
+        organization_columns!(),
+        " FROM organizations o WHERE ",
         visible_organizations!(),
         " AND o.id = $2"
     ))
-    .bind(user.organization_id)
+    .bind(organization_id)
     .bind(id)
     .fetch_optional(db)
     .await?)

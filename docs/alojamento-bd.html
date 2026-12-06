@@ -1,0 +1,238 @@
+<!doctype html><html lang="pt-PT"><head><meta charset="utf-8"><title>FixTag: alojamento da base de dados</title><style>
+@page { size: A4; margin: 14mm 16mm 15mm;
+  @bottom-left { content: "FixTag · Alojamento da base de dados"; font: 8pt 'Segoe UI', Arial, sans-serif; color: #5F6B7D; }
+  @bottom-right { content: counter(page) " / " counter(pages); font: 8pt 'Segoe UI', Arial, sans-serif; color: #5F6B7D; } }
+html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+body { font-family: 'Segoe UI', Calibri, Arial, sans-serif; font-size: 9.2pt; line-height: 1.42; color: #1F2733; }
+h1 { font-size: 19pt; line-height: 1.15; color: #14213D; margin: 0 0 2pt; }
+h1 + p { color: #5F6B7D; margin-bottom: 12pt; }
+h2 { font-size: 12.5pt; color: #14213D; border-bottom: 1.5pt solid #E8762B; padding-bottom: 2pt; margin: 13pt 0 5pt; break-after: avoid; }
+h3 { font-size: 10.4pt; color: #14213D; margin: 9pt 0 3pt; break-after: avoid; }
+p { margin: 0 0 6pt; }
+ul, ol { margin: 0 0 6pt; padding-left: 16pt; }
+li { margin-bottom: 2pt; }
+a { color: #1F5BC6; text-decoration: none; }
+code { font-family: Consolas, 'Courier New', monospace; font-size: 8.8pt; background: #F1EEE6; padding: 0 2pt; border-radius: 2pt; }
+table { border-collapse: collapse; width: 100%; font-size: 8.3pt; margin: 4pt 0 8pt; }
+.keep, .opt { break-inside: avoid; }
+.keep td small { display: block; color: #5F6B7D; font-size: 7.6pt; line-height: 1.3; margin-top: 1pt; }
+.keep th:first-child { width: 31%; } .keep th:last-child { width: 22%; }
+th { background: #14213D; color: #F4F1EA; text-align: left; font-weight: 600; padding: 3.5pt 5pt; }
+td { border-bottom: 0.5pt solid #D9D2C3; padding: 3.5pt 5pt; vertical-align: top; }
+tr { break-inside: avoid; }
+blockquote { margin: 6pt 0 10pt; padding: 5pt 10pt; border-left: 3pt solid #E8762B; background: #FBF3EC; }
+blockquote p { margin: 0; }
+.pc { display: grid; grid-template-columns: 1fr 1fr; gap: 9pt; margin: 2pt 0 6pt; break-inside: avoid; font-size: 8.8pt; line-height: 1.38; }
+.pc > div { border-radius: 4pt; padding: 5pt 8pt; }
+.pc .pro { background: #EEF6EE; border-left: 3pt solid #2E7D32; }
+.pc .con { background: #FBEEEE; border-left: 3pt solid #B00020; }
+.pc h4 { margin: 0 0 3pt; font-size: 9pt; color: #14213D; }
+.pc ul { margin: 0; padding-left: 12pt; }
+.fontes { font-size: 8.2pt; color: #3A4556; }
+</style></head><body><h1>FixTag: alojamento da base de dados</h1>
+<p>Alternativas, de preferência gratuitas, para alojar a base de dados da versão de 06/12, e as vantagens e desvantagens das mais viáveis · Hugo Carvalho (a36295) · novembro de 2026</p>
+<h2>1. O que é preciso alojar</h2>
+<p>A base de dados do FixTag é PostgreSQL 17 e só a API, escrita em Rust (Axum e sqlx), a usa. A aplicação Android nunca se liga diretamente à base de dados: lê e escreve na sua base de dados local (Room) e sincroniza com a API em segundo plano, através do WorkManager. Alojar a base de dados é, por isso, ter um PostgreSQL a que a API chegue por uma ligação cifrada.</p>
+<p>O código impõe estas condições à escolha:</p>
+<ul>
+<li><strong>PostgreSQL normal, sem extensões.</strong> O esquema usa tipos enumerados, <em>triggers</em> em PL/pgSQL e <code>gen_random_uuid()</code>, que faz parte do PostgreSQL desde a versão 13. Qualquer serviço com PostgreSQL 13 ou mais recente serve sem alterações, porque muda só o <code>database_url</code> da configuração. As migrações correm sozinhas sempre que a API arranca.</li>
+<li><strong>Ligação cifrada.</strong> O sqlx está compilado com <code>tls-rustls</code>, e os serviços geridos exigem TLS (<code>sslmode=require</code>).</li>
+<li><strong>Instruções preparadas.</strong> O sqlx prepara cada consulta e guarda-a em cache (até 100 por ligação), em ligações que ficam abertas. Os <em>poolers</em> em modo transação (PgBouncer, Supavisor) podem não aceitar isso, por isso a ligação deve ser direta ou em modo sessão.</li>
+<li><strong>Pouco volume.</strong> As tabelas guardam texto, datas e identificadores. Mesmo com dezenas de milhares de ocorrências, a base de dados fica na ordem das dezenas de MB. As fotos e os áudios não estão na base de dados: a API grava-os em disco e a base de dados guarda só a chave de cada ficheiro (<code>storage_key</code>).</li>
+<li><strong>Dados pessoais.</strong> Com os cidadãos, a base de dados passa a ter nomes, emails e a localização de quem reporta. Deve ficar numa região da União Europeia, pelo RGPD, o que também reduz a latência a partir de Portugal.</li>
+<li><strong>Tolerância a esperas.</strong> Como a app é offline-first, ninguém fica à espera do servidor: o envio é feito em segundo plano, com novas tentativas. Uma base de dados que adormece quando não é usada e demora alguns instantes a acordar é aceitável, o que alarga bastante as opções gratuitas.</li>
+</ul>
+<h2>2. Critérios</h2>
+<table>
+<thead>
+<tr>
+<th>Critério</th>
+<th>Porquê</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Custo zero, de preferência sem cartão de crédito</td>
+<td>projeto académico, sem orçamento</td>
+</tr>
+<tr>
+<td>PostgreSQL compatível, com TLS</td>
+<td>o código não muda, só a configuração</td>
+</tr>
+<tr>
+<td>Sem prazo de validade</td>
+<td>tem de estar disponível até à avaliação</td>
+</tr>
+<tr>
+<td>Região na União Europeia</td>
+<td>dados pessoais dos cidadãos (RGPD) e latência</td>
+</tr>
+<tr>
+<td>Cópias de segurança</td>
+<td>recuperar de uma migração errada ou de um problema na demonstração</td>
+</tr>
+<tr>
+<td>Pouca manutenção</td>
+<td>o tempo vai para a app, não para administrar servidores</td>
+</tr>
+</tbody>
+</table>
+<div class="keep">
+<h2>3. Opções consideradas</h2>
+<p>Planos gratuitos tal como estavam publicados a 24/11/2026.</p>
+<table>
+<thead>
+<tr>
+<th>Opção</th>
+<th>Plano gratuito</th>
+<th>Avaliação</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Neon</strong><br><small>PostgreSQL gerido, <em>serverless</em></small></td>
+<td>1 GB por projeto; 100 CU-hora de computação por mês e projeto (400 h a 0,25 CU); suspende ao fim de 5 min sem uso; sem cartão</td>
+<td><strong>escolhida</strong></td>
+</tr>
+<tr>
+<td><strong>Supabase</strong><br><small>PostgreSQL gerido, com armazenamento de ficheiros</small></td>
+<td>500 MB de base de dados e 1 GB de ficheiros; 2 projetos ativos; pausa ao fim de 1 semana sem atividade</td>
+<td>alternativa</td>
+</tr>
+<tr>
+<td><strong>Alojamento próprio</strong><br><small>o <code>docker-compose.yml</code> do projeto numa máquina virtual gratuita ou num computador próprio</small></td>
+<td>limitado só pela máquina</td>
+<td>plano B e desenvolvimento</td>
+</tr>
+<tr>
+<td>Aiven<br><small>PostgreSQL gerido</small></td>
+<td>1 CPU, 1 GB de RAM, 1 GB de disco, 20 ligações; desligado quando não é usado; sem cartão</td>
+<td>viável, mas com menos margem</td>
+</tr>
+<tr>
+<td>Azure for Students<br><small>PostgreSQL Flexible Server</small></td>
+<td>créditos sem cartão, com o email da universidade; o B1MS (750 h/mês, 32 GB) é gratuito durante 12 meses, a confirmar para a conta de estudante</td>
+<td>viável, mais trabalhoso de configurar</td>
+</tr>
+<tr>
+<td>Render<br><small>PostgreSQL gerido</small></td>
+<td>1 GB, mas expira 30 dias depois de criado (é apagado 14 dias depois) e não tem cópias de segurança</td>
+<td>excluída</td>
+</tr>
+<tr>
+<td>AWS RDS, Google Cloud SQL<br><small>PostgreSQL gerido</small></td>
+<td>sem plano gratuito permanente: créditos iniciais e cartão obrigatório</td>
+<td>excluídas</td>
+</tr>
+<tr>
+<td>Firebase (Firestore)<br><small>base de dados NoSQL com SDK para Android</small></td>
+<td>gratuito, com limites diários</td>
+<td>excluída: obrigava a reescrever a API e o modelo de dados</td>
+</tr>
+</tbody>
+</table>
+</div>
+<h2>4. As três opções mais viáveis</h2>
+<div class="opt">
+<h3>4.1 Neon (a escolhida)</h3>
+<p>Um PostgreSQL gerido em que a computação está separada do armazenamento. A instância suspende-se ao fim de 5 minutos sem pedidos e volta a arrancar com a ligação seguinte. O plano gratuito é permanente e não pede cartão.</p>
+<div class="pc">
+<div class="pro">
+<h4>Vantagens</h4>
+<ul>
+<li>PostgreSQL normal: o código não muda, só o <code>database_url</code>.</li>
+<li>Região de Frankfurt (<code>aws-eu-central-1</code>), na União Europeia e perto de Portugal.</li>
+<li>1 GB por projeto chega com muita folga para dados sem anexos.</li>
+<li>Ramos (<em>branches</em>): uma cópia da base de dados em segundos, por exemplo uma para a demonstração e outra para o desenvolvimento.</li>
+<li>Restauro para qualquer momento das últimas 6 horas, útil depois de uma migração errada.</li>
+<li>Nada para administrar: atualizações e segurança ficam com o fornecedor.</li>
+</ul>
+</div>
+<div class="con">
+<h4>Desvantagens</h4>
+<ul>
+<li>A primeira ligação depois de uma pausa espera que a instância arranque. As ligações que o sqlx tinha abertas caem, mas o sqlx testa cada ligação antes de a usar e volta a ligar-se. O utilizador não nota, porque o envio é feito em segundo plano.</li>
+<li>100 CU-hora por mês: se a base de dados nunca adormecesse (por exemplo, muitos telemóveis a sincronizar de 15 em 15 minutos, desfasados), gastaria cerca de 180 CU-hora a 0,25 CU e ficaria suspensa até ao mês seguinte. Com os poucos dispositivos de um projeto académico, fica longe disso, mas convém acompanhar o consumo no painel.</li>
+<li>Sem cópias de segurança agendadas no plano gratuito: fazer um <code>pg_dump</code> antes dos momentos importantes, como a entrega e a demonstração.</li>
+<li>As fotos não estão incluídas: ficam no disco da API ou, num alojamento sem disco, numa tabela da própria base de dados (secção 5), o que gasta parte do 1 GB.</li>
+</ul>
+</div>
+</div>
+</div>
+<div class="opt">
+<h3>4.2 Supabase</h3>
+<p>Uma plataforma construída sobre PostgreSQL, que junta à base de dados autenticação, uma API gerada automaticamente e armazenamento de ficheiros.</p>
+<div class="pc">
+<div class="pro">
+<h4>Vantagens</h4>
+<ul>
+<li>PostgreSQL normal, com regiões na União Europeia (Frankfurt, por exemplo).</li>
+<li>1 GB de armazenamento de ficheiros, com uma API compatível com S3: as fotos e os áudios podiam ir para lá, o que resolvia o disco da API.</li>
+<li>Painel web com editor de tabelas e de SQL, útil para mostrar e corrigir dados.</li>
+<li>Plano gratuito sem cartão de crédito.</li>
+</ul>
+</div>
+<div class="con">
+<h4>Desvantagens</h4>
+<ul>
+<li>Os projetos gratuitos são pausados ao fim de uma semana sem atividade e têm de ser reativados no painel. Entre a entrega e a avaliação, a base de dados pode ficar parada.</li>
+<li>500 MB de base de dados (chega, mas é metade do Neon) e sem cópias de segurança automáticas no plano gratuito.</li>
+<li>A ligação direta é só por IPv6. Por IPv4 é preciso usar o <em>pooler</em> (Supavisor) em modo sessão, na porta 5432, porque em modo transação (porta 6543) as instruções preparadas do sqlx falham.</li>
+<li>A autenticação, a API automática e o tempo real repetem o que a API em Rust já faz. Da plataforma, ficariam a ser usados só a base de dados e o armazenamento.</li>
+</ul>
+</div>
+</div>
+</div>
+<div class="opt">
+<h3>4.3 Alojamento próprio</h3>
+<p>O projeto já tem um <code>docker-compose.yml</code> com o PostgreSQL 17 que se usa no desenvolvimento. A mesma configuração pode correr, com a API ao lado, numa máquina virtual gratuita (por exemplo, nas instâncias Arm <em>Always Free</em> da Oracle Cloud) ou num computador próprio.</p>
+<div class="pc">
+<div class="pro">
+<h4>Vantagens</h4>
+<ul>
+<li>Igual ao ambiente de desenvolvimento: as mesmas versões e a mesma configuração, sem surpresas.</li>
+<li>Sem limites de armazenamento, de ligações ou de computação além dos da máquina. Não adormece nem expira.</li>
+<li>A API, a base de dados e as fotos ficam juntas, e as fotos ficam em disco sem mudar código.</li>
+<li>Controlo total sobre a versão, as extensões, a configuração e as cópias de segurança.</li>
+</ul>
+</div>
+<div class="con">
+<h4>Desvantagens</h4>
+<ul>
+<li>Tudo fica a cargo de quem a mantém: atualizações do sistema, firewall, TLS na API, cópias de segurança (um <code>pg_dump</code> agendado) e monitorização. O PostgreSQL não deve ficar exposto à Internet.</li>
+<li>Oracle Cloud: pede um cartão de crédito para verificar a identidade, a capacidade Arm nem sempre está disponível, e as instâncias com pouca utilização durante 7 dias podem ser recuperadas pela Oracle. Em 2026 foi noticiado que a quota gratuita Arm passou para metade, por isso as condições podem voltar a mudar.</li>
+<li>Computador próprio: só está disponível enquanto estiver ligado, e a ligação de casa pode não ter IP fixo nem aceitar ligações de fora, o que obriga a um túnel.</li>
+</ul>
+</div>
+</div>
+</div>
+<h2>5. Escolha</h2>
+<ul>
+<li><strong>Base de dados: Neon, na região de Frankfurt.</strong> Custo zero, o mesmo PostgreSQL 17 do desenvolvimento e nada para administrar. O seu ponto fraco, adormecer quando não é usada, é absorvido pela arquitetura offline-first da app.</li>
+<li><strong>Fotos e áudios.</strong> Hoje ficam no disco da API, e a base de dados guarda só a chave de cada ficheiro. Como a API lhes acede através de uma interface própria (<code>Storage</code>), mudar o sítio onde ficam não mexe no resto do código. Num alojamento sem disco permanente, a opção mais simples é guardá-los na própria base de dados, numa tabela à parte: não acrescenta nenhum serviço nem credenciais, e os ficheiros entram nas cópias de segurança da base de dados. Para isso, a app passa a reduzir as fotos antes de as enviar (cerca de 300 KB cada, em vez dos vários MB da câmara), e 1 GB chega para alguns milhares. Se o volume crescer, um serviço compatível com S3, como o armazenamento do Supabase, fica como alternativa. Se a API correr numa máquina própria, os ficheiros ficam em disco, como agora.</li>
+<li><strong>Plano B: o <code>docker-compose.yml</code> do repositório, numa máquina própria.</strong> Como tudo é PostgreSQL normal, mudar de fornecedor é um <code>pg_dump</code> e um <code>pg_restore</code>, sem alterar código.</li>
+<li><strong>Antes da entrega e da apresentação:</strong> um <code>pg_dump</code> da base de dados e, se for preciso repor os dados de exemplo, <code>cargo run -- seed</code>.</li>
+</ul>
+<div class="keep">
+<h3>E a API?</h3>
+<p>O alojamento da API não faz parte do que é pedido, mas a escolha da base de dados depende dele. A API compila para um único executável e corre em qualquer serviço que aceite um contentor Docker, de preferência na mesma região da base de dados. Há três pontos a ter em conta:</p>
+<ul>
+<li><strong>Serviço adormece.</strong> No plano gratuito mais comum para isto (Render), o serviço adormece ao fim de 15 minutos sem pedidos e demora cerca de um minuto a acordar. A sincronização em segundo plano tolera essa espera.</li>
+<li><strong>Disco apagado.</strong> No mesmo serviço, o disco é apagado sempre que o serviço reinicia, o que volta a obrigar a guardar as fotos fora dele.</li>
+<li><strong>Compilação.</strong> A API compila sem acesso à base de dados: as consultas são verificadas pelos testes, não durante a compilação. As migrações ficam embutidas no executável e correm sempre que a API arranca, por isso a base de dados nova fica pronta no primeiro arranque.</li>
+</ul>
+</div>
+<h2>Fontes</h2>
+<div class="fontes">
+<p>Consultadas a 24/11/2026.</p>
+<ul>
+<li>Neon: <a href="https://neon.com/pricing">preços</a>, <a href="https://neon.com/docs/introduction/plans">planos</a>, <a href="https://neon.com/docs/introduction/regions">regiões</a></li>
+<li>Supabase: <a href="https://supabase.com/pricing">preços</a>, <a href="https://supabase.com/docs/guides/troubleshooting/disabling-prepared-statements-qL8lEL">instruções preparadas e Supavisor</a></li>
+<li>Aiven: <a href="https://aiven.io/free-postgresql-database">PostgreSQL gratuito</a></li>
+<li>Render: <a href="https://render.com/docs/free">plano gratuito</a></li>
+<li>Microsoft: <a href="https://learn.microsoft.com/azure/postgresql/flexible-server/how-to-deploy-on-azure-free-account">PostgreSQL com a conta gratuita do Azure</a>, <a href="https://azure.microsoft.com/free/students/">Azure for Students</a></li>
+<li>Oracle: <a href="https://docs.oracle.com/iaas/Content/FreeTier/resourceref.htm">recursos Always Free</a></li>
+<li>sqlx 0.9: valores por omissão do <em>pool</em> (<code>test_before_acquire</code>) e da cache de instruções preparadas, no código-fonte da biblioteca</li>
+</ul>
+<p>Documento redigido com o apoio de uma ferramenta de IA (Claude, da Anthropic), a partir do código do projeto e das páginas acima.</p>
+</div></body></html>

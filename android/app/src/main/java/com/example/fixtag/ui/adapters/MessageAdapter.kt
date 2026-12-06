@@ -39,6 +39,10 @@ class MessageAdapter : ListAdapter<IncidentUpdate, MessageAdapter.ViewHolder>(Us
             incidentUpdate.newStatus?.let { newStatusTextView.setText(it.label()) }
             // an entry can be just a status change or an assignment, with no message
             val lines = listOfNotNull(
+                // triage: the severity support staff gave it
+                incidentUpdate.newSeverity?.let {
+                    itemView.context.getString(R.string.update_severity, itemView.context.getString(it.label()))
+                },
                 incidentUpdate.assignedToName?.let {
                     itemView.context.getString(R.string.update_assigned_to, it)
                 },

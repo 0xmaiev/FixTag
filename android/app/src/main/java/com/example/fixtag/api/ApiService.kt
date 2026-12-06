@@ -6,12 +6,14 @@ import com.example.fixtag.api.model.IncidentDto
 import com.example.fixtag.api.model.MachineDto
 import com.example.fixtag.api.model.OrganizationDto
 import com.example.fixtag.api.model.UserDto
+import com.example.fixtag.data.model.IncidentCategory
 import com.example.fixtag.data.model.IncidentSeverity
 import com.example.fixtag.data.model.IncidentStatus
 import com.example.fixtag.data.model.UserRole
 import com.google.gson.annotations.SerializedName
 import okhttp3.RequestBody
 import okhttp3.ResponseBody
+import retrofit2.http.DELETE
 import retrofit2.http.GET
 import retrofit2.http.POST
 import retrofit2.http.PUT
@@ -26,6 +28,13 @@ data class RefreshRequestDto(
     val refreshToken: String
 )
 
+// the only open sign-up, which answers like /login
+data class CitizenSignUpRequestDto(
+    val name: String,
+    val email: String,
+    val password: String,
+)
+
 data class LoginRequestDto(
     val email: String,
     val password: String
@@ -36,11 +45,14 @@ data class RegisterDeviceRequestDto(
     val fcmToken: String
 )
 
+// a machine, or a category for a problem in a public space. A citizen's severity is ignored
 data class CreateIncidentRequestDto(
     @SerializedName("machine_id")
-    val machineId: String,
+    val machineId: String?,
     val description: String,
-    val severity: IncidentSeverity,
+    val severity: IncidentSeverity?,
+    val category: IncidentCategory?,
+    val address: String?,
     val latitude: Double?,
     val longitude: Double?,
     @SerializedName("accuracy_m")
@@ -65,6 +77,8 @@ data class UpdateIncidentRequestDto(
     val newStatus: IncidentStatus?,
     @SerializedName("assigned_to")
     val assignedTo: String?,
+    @SerializedName("new_severity")
+    val newSeverity: IncidentSeverity?,
 )
 
 data class RenameOrganizationRequestDto(
@@ -84,6 +98,8 @@ data class CreateMachineRequestDto(
     @SerializedName("serial_number")
     val serialNumber: String,
     val model: String,
+    val latitude: Double?,
+    val longitude: Double?,
 )
 
 data class CreatedMemberDto(
@@ -119,6 +135,11 @@ interface ApiService {
     @POST("/login")
     suspend fun login(
         @Body request: LoginRequestDto
+    ): Response<TokenResponseDto>
+
+    @POST("/citizens")
+    suspend fun registerCitizen(
+        @Body request: CitizenSignUpRequestDto
     ): Response<TokenResponseDto>
 
     @POST("/me/password")
@@ -195,6 +216,17 @@ interface ApiService {
         @Path("attachment_id") attachmentId: String,
         @Body raw: RequestBody
     ): Response<AttachmentDto>
+
+    // «também me afeta», both safe to repeat; the answer has the new count
+    @PUT("/incidents/{id}/support")
+    suspend fun supportIncident(
+        @Path("id") id: String,
+    ): Response<IncidentDto>
+
+    @DELETE("/incidents/{id}/support")
+    suspend fun withdrawSupport(
+        @Path("id") id: String,
+    ): Response<IncidentDto>
 
     @POST("/incidents/{id}/update")
     suspend fun addIncidentUpdate(

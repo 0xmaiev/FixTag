@@ -8,9 +8,13 @@ import com.example.fixtag.data.Repository
 import com.example.fixtag.data.model.Attachment
 import com.example.fixtag.data.model.AttachmentKind
 import com.example.fixtag.data.model.Incident
+import com.example.fixtag.data.model.IncidentCategory
 import com.example.fixtag.data.model.IncidentSeverity
 import com.example.fixtag.data.model.Machine
+import com.example.fixtag.data.model.Organization
 import com.example.fixtag.data.model.SyncStatus
+import com.example.fixtag.data.model.User
+import com.example.fixtag.data.model.isCitizen
 import com.example.fixtag.data.model.isLocalOnly
 import com.example.fixtag.ui.AUDIOS_HANDLE
 import com.example.fixtag.ui.GEO_ACCURACY_HANDLE
@@ -43,9 +47,12 @@ import kotlin.uuid.Uuid
 
 data class NewIncidentFormState(
     val machineError: Int? = null,
-    val descriptionError: Int? = null
+    val descriptionError: Int? = null,
+    val categoryError: Int? = null,
+    val locationError: Int? = null,
 ) : FormState() {
-    val isDataValid get() = machineError == null && descriptionError == null
+    val isDataValid get() = machineError == null && descriptionError == null &&
+            categoryError == null && locationError == null
 }
 
 class NewIncidentViewModel(
@@ -70,7 +77,7 @@ class NewIncidentViewModel(
             val existing = repository.getIncident(Uuid.parse(incidentId)) ?: return@launch
             // the first time only, after that the saved state holds what the user changed
             if (savedStateHandle.get<Boolean>(PREFILLED_HANDLE) != true) {
-                savedStateHandle[MACHINE_ID_HANDLE] = existing.machineId.toString()
+                savedStateHandle[MACHINE_ID_HANDLE] = existing.machineId?.toString()
                 setGeolocationInfo(existing.latitude, existing.longitude, existing.accuracyM)
             }
             _editing.value = existing
@@ -84,6 +91,10 @@ class NewIncidentViewModel(
         savedStateHandle[PREFILLED_HANDLE] = true
         return true
     }
+
+    // who's reporting, which decides what the form asks: only citizens and a public entity's
+    // staff report problems in public spaces, and a citizen gives no severity
+    val reporter: StateFlow<User?> = repository.signedIn
 
     // machines to pass to the selection dialog and for the flow below
     val machines: Flow<List<Machine>> = repository.observeMachines()
@@ -116,55 +127,100 @@ class NewIncidentViewModel(
     private fun listKey(kind: AttachmentKind) = "files_${kind.name}"
     private fun pendingKey(kind: AttachmentKind) = "pending_${kind.name}"
 
-    private fun validate(machine: Machine?, description: String): NewIncidentFormState {
-        var machineError: Int? = null
-        var descriptionError: Int? = null
+    // what the server refuses: a machine's incident without its machine (an edit keeps the one it
+    // has), and a problem in a public space without a category, or outside every public entity's area
+    private fun validate(
+        publicSpace: Boolean, machine: Machine?, entity: Organization?, category: IncidentCategory?,
+        description: String,
+    ) = NewIncidentFormState(
+        machineError =
+            if (!publicSpace && machine == null && editing.value == null) R.string.empty_machine_error else null,
+        descriptionError =
+            if (description.isBlank() && audios.value.isEmpty()) R.string.empty_description_error else null,
+        categoryError = if (publicSpace && category == null) R.string.empty_category_error else null,
+        locationError = when {
+            !publicSpace -> null
+            latitude.value == null -> R.string.empty_location_error
+            entity == null -> R.string.no_public_entity_error
+            else -> null
+        },
+    )
 
-        if (machine == null) { machineError = R.string.empty_machine_error }
-        if (description.isBlank() && audios.value.isEmpty()) {
-            descriptionError = R.string.empty_description_error
-        }
-
-        return NewIncidentFormState(
-            machineError,
-            descriptionError
-        )
-    }
-
-    fun submit(description: String, severity: IncidentSeverity) {
-        val machine = machine.value
+    fun submit(
+        description: String, severity: IncidentSeverity, publicSpace: Boolean,
+        category: IncidentCategory?, address: String,
+    ) {
         val user = repository.user
-        _form.value = validate(machine, description)
         // early exit - State.* comes from `InputBaseViewModel`
-        if (!_form.value.isDataValid || machine == null ||
-            user == null || state.value != State.Editing) return  // ignores double taps
+        if (user == null || state.value != State.Editing) return  // ignores double taps
         state.value = State.Saving
         viewModelScope.launch {
             val id = Uuid.parse(incidentId)  // you were passing machine.id here
             val existing = editing.value
-            val incident = existing?.copy(
-                // what PUT /incidents lets the author change; it stays on the same machine
-                description = description,
-                severity = severity,
-                latitude = latitude.value,
-                longitude = longitude.value,
-                accuracyM = accuracyM.value,
-                // a report the server never saw keeps updated == created, so it can still be deleted
-                updatedAt = if (existing.isLocalOnly) existing.updatedAt else Clock.System.now(),
-                syncStatus = SyncStatus.Pending,
-            ) ?: Incident.create(
-                id,
-                machine.organizationId,
-                machine.id,
-                machine.manufacturerId,
-                user.id.toString(),
-                user.name,
-                description,
-                severity,
-                latitude.value,
-                longitude.value,
-                accuracyM.value
-            )
+            val machine = machine.value
+            // the public entity that owns the place. An edit keeps the one it has, as the server does
+            val entity = when {
+                !publicSpace -> null
+                existing != null -> repository.getOrganization(existing.organizationId)
+                else -> repository.publicEntityFor(user, latitude.value, longitude.value)
+            }
+            _form.value = validate(publicSpace, machine, entity, category, description)
+            if (!_form.value.isDataValid) {
+                state.value = State.Editing
+                return@launch
+            }
+            // a citizen's report waits for triage: the server ignores a severity they'd send
+            val reportedSeverity = if (user.isCitizen) existing?.severity else severity
+            val place = address.trim().ifEmpty { null }
+            val incident = when {
+                existing != null -> existing.copy(
+                    // what PUT /incidents lets the author change; it stays on the same machine,
+                    // or with the same public entity
+                    description = description,
+                    severity = reportedSeverity,
+                    category = if (publicSpace) category else null,
+                    address = if (publicSpace) place else existing.address,
+                    latitude = latitude.value,
+                    longitude = longitude.value,
+                    accuracyM = accuracyM.value,
+                    // a report the server never saw keeps updated == created, so it can still be deleted
+                    updatedAt = if (existing.isLocalOnly) existing.updatedAt else Clock.System.now(),
+                    syncStatus = SyncStatus.Pending,
+                )
+                // a public space belongs to the public entity, which also handles it
+                publicSpace -> checkNotNull(entity).let { owner ->
+                    Incident.create(
+                        id,
+                        owner.id,
+                        null,
+                        owner.id,
+                        user.id.toString(),
+                        user.name,
+                        description,
+                        reportedSeverity,
+                        latitude.value,
+                        longitude.value,
+                        accuracyM.value,
+                        category,
+                        place,
+                    )
+                }
+                else -> checkNotNull(machine).let { machine ->
+                    Incident.create(
+                        id,
+                        machine.organizationId,
+                        machine.id,
+                        machine.manufacturerId,
+                        user.id.toString(),
+                        user.name,
+                        description,
+                        reportedSeverity,
+                        latitude.value,
+                        longitude.value,
+                        accuracyM.value
+                    )
+                }
+            }
             val attachments = AttachmentKind.entries.flatMap { kind ->
                 files(kind).value.map { path ->
                     val file = File(path)

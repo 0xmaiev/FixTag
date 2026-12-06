@@ -13,6 +13,11 @@ import androidx.room.Relation
 import androidx.room.Transaction
 import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
+import kotlin.math.asin
+import kotlin.math.cos
+import kotlin.math.min
+import kotlin.math.sin
+import kotlin.math.sqrt
 import kotlin.time.Clock
 import kotlin.time.Instant
 //import com.example.fixtag.data.UserWithIncidents
@@ -30,6 +35,13 @@ data class Organization(
     val syncStatus: SyncStatus = SyncStatus.Pending, // Default to pending
     @ColumnInfo(name = "nif", defaultValue = "0")
     val nif: String,
+    // a public entity's area, a centre and a radius: the problems citizens report there are its own
+    @ColumnInfo(name = "area_latitude")
+    val areaLatitude: Double? = null,
+    @ColumnInfo(name = "area_longitude")
+    val areaLongitude: Double? = null,
+    @ColumnInfo(name = "area_radius_km")
+    val areaRadiusKm: Float? = null,
 ) {
     companion object {
         fun create(id: Uuid, name: String, nif: String): Organization {
@@ -43,6 +55,24 @@ data class Organization(
             )
         }
     }
+}
+
+// great-circle distance in km, the haversine formula the server's public_space_owner uses
+fun distanceKm(latitude1: Double, longitude1: Double, latitude2: Double, longitude2: Double): Double {
+    val dLatitude = Math.toRadians(latitude2 - latitude1)
+    val dLongitude = Math.toRadians(longitude2 - longitude1)
+    val a = sin(dLatitude / 2) * sin(dLatitude / 2) +
+            cos(Math.toRadians(latitude1)) * cos(Math.toRadians(latitude2)) *
+            sin(dLongitude / 2) * sin(dLongitude / 2)
+    return 2 * 6371 * asin(min(1.0, sqrt(a)))  // min(): rounding can take it just above 1
+}
+
+// how far a point is from a public entity's centre, or null when it's outside the entity's area
+fun Organization.distanceInArea(latitude: Double, longitude: Double): Double? {
+    val centreLatitude = areaLatitude ?: return null
+    val centreLongitude = areaLongitude ?: return null
+    val radius = areaRadiusKm ?: return null
+    return distanceKm(centreLatitude, centreLongitude, latitude, longitude).takeIf { it <= radius }
 }
 
 data class ClientWithManufacturers(
@@ -106,6 +136,9 @@ interface OrganizationDao {
 
     @Query("SELECT * FROM organization WHERE sync_status = 'Pending'")
     suspend fun getPending(): List<Organization>
+
+    @Query("SELECT * FROM organization WHERE kind = 'EntidadePublica'")
+    suspend fun getPublicEntities(): List<Organization>
 
     @Transaction
     @Query("SELECT * FROM organization WHERE name = :name")

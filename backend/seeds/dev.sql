@@ -7,6 +7,11 @@
 -- Metalúrgica Norte, which ends up with machines from both. Each manufacturer's staff only see
 -- the machines it made, while Metalúrgica Norte's staff see all of them.
 --
+-- Since 06/12, a public entity too: Município Demo, whose area is a 15 km circle around the
+-- centre of Porto. It handles the problems two citizens, Rui and Sara, report in its public
+-- spaces, and owns two pieces of equipment Fabricante Demo made and services (PQ-0012, CE-0003).
+-- Every user's password is still "fixtag123", citizens included.
+--
 -- The ids are the same in the app's demo flavor (DemoSeed.kt). Each kind
 -- of row has its own first digit: a organizations, b users, c machines, d incidents, e updates.
 --
@@ -191,3 +196,122 @@ SELECT u.id::uuid, u.incident_id::uuid, u.author_id::uuid, u.message,
   ) AS u (id, incident_id, author_id, message, new_status, assigned_to, ago)
  ORDER BY u.ago::interval DESC
 ON CONFLICT (id) DO NOTHING;
+
+-- ------------------------------------------------------------------------------------------------
+-- Public spaces (06/12)
+-- ------------------------------------------------------------------------------------------------
+
+INSERT INTO organizations (id, name, kind, nif, area_latitude, area_longitude, area_radius_km)
+VALUES ('a0000000-0000-4000-8000-000000000005', 'Município Demo', 'entidade_publica', '500000069',
+        41.1496, -8.6109, 15)
+ON CONFLICT (id) DO NOTHING;
+
+-- Fabricante Demo also makes the municipality's parking meters and chargers.
+INSERT INTO client_manufacturers (client_id, client_kind, manufacturer_id) VALUES
+    ('a0000000-0000-4000-8000-000000000005', 'entidade_publica', 'a0000000-0000-4000-8000-000000000002')
+ON CONFLICT DO NOTHING;
+
+INSERT INTO users (id, organization_id, organization_kind, name, email, password_hash, role)
+SELECT u.id::uuid, o.id, o.kind, u.name, u.email,
+       '$argon2id$v=19$m=19456,t=2,p=1$PrjFspsfPQgVo3BNWaIXtg$81xmd8yeZ2GX0+kTD7VSKJNHKTbdJCFwuy1Hrw5kktI',
+       u.role::user_role
+  FROM (VALUES
+    ('b0000000-0000-4000-8000-000000000014', 'a0000000-0000-4000-8000-000000000005', 'Sofia Gestora',     'gestor5@fixtag.test',      'gestor'),
+    ('b0000000-0000-4000-8000-000000000015', 'a0000000-0000-4000-8000-000000000005', 'Tiago Assistência', 'assistencia3@fixtag.test', 'assistencia'),
+    ('b0000000-0000-4000-8000-000000000016', 'a0000000-0000-4000-8000-000000000005', 'Vasco Técnico',     'tecnico5@fixtag.test',     'tecnico'),
+    ('b0000000-0000-4000-8000-000000000017', 'a0000000-0000-4000-8000-000000000005', 'Xavier Técnico',    'tecnico6@fixtag.test',     'tecnico')
+  ) AS u (id, organization_id, name, email, role)
+  JOIN organizations o ON o.id = u.organization_id::uuid
+ON CONFLICT (id) DO NOTHING;
+
+-- Citizens belong to no organization.
+INSERT INTO users (id, name, email, password_hash, role) VALUES
+    ('b0000000-0000-4000-8000-000000000018', 'Rui Cidadão', 'cidadao@fixtag.test',
+     '$argon2id$v=19$m=19456,t=2,p=1$PrjFspsfPQgVo3BNWaIXtg$81xmd8yeZ2GX0+kTD7VSKJNHKTbdJCFwuy1Hrw5kktI', 'cidadao'),
+    ('b0000000-0000-4000-8000-000000000019', 'Sara Cidadã', 'cidadao2@fixtag.test',
+     '$argon2id$v=19$m=19456,t=2,p=1$PrjFspsfPQgVo3BNWaIXtg$81xmd8yeZ2GX0+kTD7VSKJNHKTbdJCFwuy1Hrw5kktI', 'cidadao')
+ON CONFLICT (id) DO NOTHING;
+
+INSERT INTO machines (id, organization_id, manufacturer_id, serial_number, model, latitude, longitude) VALUES
+    ('c0000000-0000-4000-8000-000000000014', 'a0000000-0000-4000-8000-000000000005', 'a0000000-0000-4000-8000-000000000002',
+     'PQ-0012', 'Parquímetro PQ-12', 41.1470, -8.6110),
+    ('c0000000-0000-4000-8000-000000000015', 'a0000000-0000-4000-8000-000000000005', 'a0000000-0000-4000-8000-000000000002',
+     'CE-0003', 'Carregador elétrico CE-3', 41.1532, -8.6146)
+ON CONFLICT (id) DO NOTHING;
+
+-- Where Cliente Demo's and Metalúrgica Norte's plants are, for the map.
+UPDATE machines SET latitude = 41.1579, longitude = -8.6291
+ WHERE organization_id = 'a0000000-0000-4000-8000-000000000001' AND latitude IS NULL;
+UPDATE machines SET latitude = 41.5454, longitude = -8.4265
+ WHERE organization_id = 'a0000000-0000-4000-8000-000000000003' AND latitude IS NULL;
+
+-- Problems in public spaces: no machine, the municipality owns and handles them. Citizens report
+-- without a severity, the support staff set it when they triage (the history below).
+INSERT INTO incidents (id, organization_id, handled_by, author_id, description, category, address,
+                       latitude, longitude, accuracy_m, reported_at, created_at)
+SELECT i.id::uuid, 'a0000000-0000-4000-8000-000000000005', 'a0000000-0000-4000-8000-000000000005',
+       i.author_id::uuid, i.description, i.category::incident_category, i.address, i.latitude,
+       i.longitude, i.accuracy_m, now() - i.ago::interval, now() - i.ago::interval + interval '1 minute'
+  FROM (VALUES
+    ('d0000000-0000-4000-8000-000000000015', 'b0000000-0000-4000-8000-000000000019',
+     'O candeeiro em frente ao n.º 12 está apagado há três noites', 'iluminacao', 'Rua das Flores, 12',
+     41.1429, -8.6131, 8, '2 hours'),
+    ('d0000000-0000-4000-8000-000000000016', 'b0000000-0000-4000-8000-000000000018',
+     'Buraco fundo na faixa da direita, junto à passadeira', 'pavimento', 'Av. Central, 40',
+     41.1475, -8.6111, 12, '12 days'),
+    ('d0000000-0000-4000-8000-000000000017', 'b0000000-0000-4000-8000-000000000019',
+     'As ripas do banco estão partidas, é perigoso sentar', 'mobiliario_urbano', 'Jardim Municipal',
+     41.1466, -8.6180, 20, '3 days'),
+    ('d0000000-0000-4000-8000-000000000018', 'b0000000-0000-4000-8000-000000000018',
+     'Contentor do lixo a transbordar há vários dias', 'limpeza', 'Praça Central',
+     41.1458, -8.6060, 15, '22 days'),
+    ('d0000000-0000-4000-8000-000000000019', 'b0000000-0000-4000-8000-000000000019',
+     'Sinal de STOP caído no cruzamento', 'sinalizacao', 'Rua do Norte, 7',
+     41.1520, -8.6070, 10, '1 day')
+  ) AS i (id, author_id, description, category, address, latitude, longitude, accuracy_m, ago)
+ON CONFLICT (id) DO NOTHING;
+
+-- A citizen reports a broken parking meter by its QR code: the municipality owns it, Fabricante
+-- Demo services it, so Fabricante Demo's support staff triage it.
+INSERT INTO incidents (id, organization_id, handled_by, machine_id, author_id, description,
+                       latitude, longitude, accuracy_m, reported_at, created_at)
+SELECT 'd0000000-0000-4000-8000-000000000020', m.organization_id, m.manufacturer_id, m.id,
+       'b0000000-0000-4000-8000-000000000018', 'Não aceita moedas de 1 €', 41.1471, -8.6109, 9,
+       now() - interval '1 day 3 hours', now() - interval '1 day 3 hours' + interval '1 minute'
+  FROM machines m WHERE m.id = 'c0000000-0000-4000-8000-000000000014'
+ON CONFLICT (id) DO NOTHING;
+
+-- Triage and work on the public incidents, oldest first like above. The street light and the
+-- stop sign still wait for triage.
+INSERT INTO incident_updates (id, incident_id, author_id, message, new_status, new_severity,
+                              assigned_to, created_at)
+SELECT u.id::uuid, u.incident_id::uuid, u.author_id::uuid, u.message,
+       u.new_status::incident_status, u.new_severity::incident_severity, u.assigned_to::uuid,
+       now() - u.ago::interval
+  FROM (VALUES
+    -- the pothole: critical, Vasco's
+    ('e0000000-0000-4000-8000-000000000025', 'd0000000-0000-4000-8000-000000000016', 'b0000000-0000-4000-8000-000000000015',
+     'A equipa de pavimentos vai avaliar.', 'em_analise', 'critica', 'b0000000-0000-4000-8000-000000000016', '11 days 20 hours'),
+    ('e0000000-0000-4000-8000-000000000026', 'd0000000-0000-4000-8000-000000000016', 'b0000000-0000-4000-8000-000000000016',
+     'Reparação marcada para dia 20.', NULL, NULL, NULL, '11 days'),
+    -- the overflowing bin: emptied by Xavier
+    ('e0000000-0000-4000-8000-000000000027', 'd0000000-0000-4000-8000-000000000018', 'b0000000-0000-4000-8000-000000000015',
+     NULL, 'em_analise', 'media', 'b0000000-0000-4000-8000-000000000017', '21 days 22 hours'),
+    ('e0000000-0000-4000-8000-000000000028', 'd0000000-0000-4000-8000-000000000018', 'b0000000-0000-4000-8000-000000000017',
+     'Contentor esvaziado, passa a ter recolha diária.', 'resolvida', NULL, NULL, '21 days 3 hours'),
+    -- the bench: triaged, no technician yet
+    ('e0000000-0000-4000-8000-000000000029', 'd0000000-0000-4000-8000-000000000017', 'b0000000-0000-4000-8000-000000000015',
+     NULL, NULL, 'baixa', NULL, '2 days 20 hours'),
+    -- the parking meter: Fabricante Demo's Carla sends Bruno
+    ('e0000000-0000-4000-8000-000000000030', 'd0000000-0000-4000-8000-000000000020', 'b0000000-0000-4000-8000-000000000003',
+     'O moedeiro vai ser substituído.', 'em_analise', 'media', 'b0000000-0000-4000-8000-000000000002', '1 day')
+  ) AS u (id, incident_id, author_id, message, new_status, new_severity, assigned_to, ago)
+ ORDER BY u.ago::interval DESC
+ON CONFLICT (id) DO NOTHING;
+
+-- «Também me afeta»
+INSERT INTO incident_supports (incident_id, user_id) VALUES
+    ('d0000000-0000-4000-8000-000000000015', 'b0000000-0000-4000-8000-000000000018'),
+    ('d0000000-0000-4000-8000-000000000019', 'b0000000-0000-4000-8000-000000000018'),
+    ('d0000000-0000-4000-8000-000000000016', 'b0000000-0000-4000-8000-000000000019')
+ON CONFLICT DO NOTHING;

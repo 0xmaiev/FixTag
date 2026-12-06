@@ -2,8 +2,10 @@ package com.example.fixtag.data
 
 import com.example.fixtag.data.model.ClientManufacturerLink
 import com.example.fixtag.data.model.Incident
+import com.example.fixtag.data.model.IncidentCategory
 import com.example.fixtag.data.model.IncidentSeverity
 import com.example.fixtag.data.model.IncidentStatus
+import com.example.fixtag.data.model.IncidentSupport
 import com.example.fixtag.data.model.IncidentUpdate
 import com.example.fixtag.data.model.Machine
 import com.example.fixtag.data.model.Organization
@@ -37,6 +39,14 @@ object DemoSeed {
     val MANUFACTURER_2 = Uuid.parse("a0000000-0000-4000-8000-000000000004")
     const val MANUFACTURER_2_NIF = "500000042"
     const val MANUFACTURER_2_NAME = "Compressores Atlântico, Lda."
+
+    // a public entity (06/12): its area is a 15 km circle around the centre of Porto
+    val MUNICIPALITY = Uuid.parse("a0000000-0000-4000-8000-000000000005")
+    const val MUNICIPALITY_NIF = "500000069"
+    const val MUNICIPALITY_NAME = "Município Demo"
+    const val MUNICIPALITY_LATITUDE = 41.1496
+    const val MUNICIPALITY_LONGITUDE = -8.6109
+    const val MUNICIPALITY_RADIUS_KM = 15f
 
     // users
     // Cliente Demo
@@ -86,6 +96,28 @@ object DemoSeed {
     const val MANAGER_4_NAME = "Nuno Gestor"
     const val MANAGER_4_EMAIL = "gestor4@fixtag.test"
 
+    // Município Demo
+    val MANAGER_5 = Uuid.parse("b0000000-0000-4000-8000-000000000014")
+    const val MANAGER_5_NAME = "Sofia Gestora"
+    const val MANAGER_5_EMAIL = "gestor5@fixtag.test"
+    val ASSISTANCE_3 = Uuid.parse("b0000000-0000-4000-8000-000000000015")
+    const val ASSISTANCE_3_NAME = "Tiago Assistência"
+    const val ASSISTANCE_3_EMAIL = "assistencia3@fixtag.test"
+    val TECHNICIAN_5 = Uuid.parse("b0000000-0000-4000-8000-000000000016")
+    const val TECHNICIAN_5_NAME = "Vasco Técnico"
+    const val TECHNICIAN_5_EMAIL = "tecnico5@fixtag.test"
+    val TECHNICIAN_6 = Uuid.parse("b0000000-0000-4000-8000-000000000017")
+    const val TECHNICIAN_6_NAME = "Xavier Técnico"
+    const val TECHNICIAN_6_EMAIL = "tecnico6@fixtag.test"
+
+    // citizens, who belong to no organization
+    val CITIZEN_1 = Uuid.parse("b0000000-0000-4000-8000-000000000018")
+    const val CITIZEN_1_NAME = "Rui Cidadão"
+    const val CITIZEN_1_EMAIL = "cidadao@fixtag.test"
+    val CITIZEN_2 = Uuid.parse("b0000000-0000-4000-8000-000000000019")
+    const val CITIZEN_2_NAME = "Sara Cidadã"
+    const val CITIZEN_2_EMAIL = "cidadao2@fixtag.test"
+
     // machines
 
     val MACHINE_1 = Uuid.parse("c0000000-0000-4000-8000-000000000001")
@@ -127,6 +159,19 @@ object DemoSeed {
     val MACHINE_13 = Uuid.parse("c0000000-0000-4000-8000-000000000013")
     const val MACHINE_13_MODEL = "Secador de ar comprimido SD-40"
     const val MACHINE_13_SN = "CA-2002"
+    // Município Demo's, made and serviced by Fabricante Demo
+    val MACHINE_14 = Uuid.parse("c0000000-0000-4000-8000-000000000014")
+    const val MACHINE_14_MODEL = "Parquímetro PQ-12"
+    const val MACHINE_14_SN = "PQ-0012"
+    val MACHINE_15 = Uuid.parse("c0000000-0000-4000-8000-000000000015")
+    const val MACHINE_15_MODEL = "Carregador elétrico CE-3"
+    const val MACHINE_15_SN = "CE-0003"
+
+    // where Cliente Demo's and Metalúrgica Norte's plants are, for the map
+    const val CLIENT_1_LATITUDE = 41.1579
+    const val CLIENT_1_LONGITUDE = -8.6291
+    const val CLIENT_2_LATITUDE = 41.5454
+    const val CLIENT_2_LONGITUDE = -8.4265
 
     // incidents
     val INCIDENT_1 = Uuid.parse("d0000000-0000-4000-8000-000000000001")
@@ -157,6 +202,25 @@ object DemoSeed {
     const val INCIDENT_13_DESC = "Pressão de saída abaixo do normal"
     val INCIDENT_14 = Uuid.parse("d0000000-0000-4000-8000-000000000014")
     const val INCIDENT_14_DESC = "Fuga de ar na ligação ao depósito"
+
+    // problems in Município Demo's public spaces, and a parking meter a citizen reported
+    val INCIDENT_15 = Uuid.parse("d0000000-0000-4000-8000-000000000015")
+    const val INCIDENT_15_DESC = "O candeeiro em frente ao n.º 12 está apagado há três noites"
+    const val INCIDENT_15_ADDRESS = "Rua das Flores, 12"
+    val INCIDENT_16 = Uuid.parse("d0000000-0000-4000-8000-000000000016")
+    const val INCIDENT_16_DESC = "Buraco fundo na faixa da direita, junto à passadeira"
+    const val INCIDENT_16_ADDRESS = "Av. Central, 40"
+    val INCIDENT_17 = Uuid.parse("d0000000-0000-4000-8000-000000000017")
+    const val INCIDENT_17_DESC = "As ripas do banco estão partidas, é perigoso sentar"
+    const val INCIDENT_17_ADDRESS = "Jardim Municipal"
+    val INCIDENT_18 = Uuid.parse("d0000000-0000-4000-8000-000000000018")
+    const val INCIDENT_18_DESC = "Contentor do lixo a transbordar há vários dias"
+    const val INCIDENT_18_ADDRESS = "Praça Central"
+    val INCIDENT_19 = Uuid.parse("d0000000-0000-4000-8000-000000000019")
+    const val INCIDENT_19_DESC = "Sinal de STOP caído no cruzamento"
+    const val INCIDENT_19_ADDRESS = "Rua do Norte, 7"
+    val INCIDENT_20 = Uuid.parse("d0000000-0000-4000-8000-000000000020")
+    const val INCIDENT_20_DESC = "Não aceita moedas de 1 €"
     
     // updates
     val UPDATE_1 = Uuid.parse("e0000000-0000-4000-8000-000000000001")
@@ -204,6 +268,16 @@ object DemoSeed {
     const val UPDATE_23_MESSAGE = "O Marco passa aí amanhã de manhã."
     val UPDATE_24 = Uuid.parse("e0000000-0000-4000-8000-000000000024")
     const val UPDATE_24_MESSAGE = "Filtro de admissão colmatado, trago um novo amanhã."
+    val UPDATE_25 = Uuid.parse("e0000000-0000-4000-8000-000000000025")
+    const val UPDATE_25_MESSAGE = "A equipa de pavimentos vai avaliar."
+    val UPDATE_26 = Uuid.parse("e0000000-0000-4000-8000-000000000026")
+    const val UPDATE_26_MESSAGE = "Reparação marcada para dia 20."
+    val UPDATE_27 = Uuid.parse("e0000000-0000-4000-8000-000000000027")
+    val UPDATE_28 = Uuid.parse("e0000000-0000-4000-8000-000000000028")
+    const val UPDATE_28_MESSAGE = "Contentor esvaziado, passa a ter recolha diária."
+    val UPDATE_29 = Uuid.parse("e0000000-0000-4000-8000-000000000029")
+    val UPDATE_30 = Uuid.parse("e0000000-0000-4000-8000-000000000030")
+    const val UPDATE_30_MESSAGE = "O moedeiro vai ser substituído."
 
     fun organizations(now: Instant) = listOf(
         Organization(
@@ -238,6 +312,17 @@ object DemoSeed {
             SyncStatus.Synced,
             MANUFACTURER_2_NIF
         ),
+        Organization(
+            MUNICIPALITY,
+            MUNICIPALITY_NAME,
+            OrganizationKind.EntidadePublica,
+            now,
+            SyncStatus.Synced,
+            MUNICIPALITY_NIF,
+            MUNICIPALITY_LATITUDE,
+            MUNICIPALITY_LONGITUDE,
+            MUNICIPALITY_RADIUS_KM
+        ),
     )
 
     // which manufacturer serves which client, Metalúrgica Norte buys from both
@@ -257,6 +342,13 @@ object DemoSeed {
         ClientManufacturerLink(
             CLIENT_2,
             MANUFACTURER_2,
+            now,
+            SyncStatus.Synced
+        ),
+        // Fabricante Demo also makes Município Demo's parking meters and chargers
+        ClientManufacturerLink(
+            MUNICIPALITY,
+            MANUFACTURER_1,
             now,
             SyncStatus.Synced
         ),
@@ -397,6 +489,68 @@ object DemoSeed {
             false,
             SyncStatus.Synced
         ),
+        // Município Demo
+        User(
+            MANAGER_5,
+            MUNICIPALITY,
+            OrganizationKind.EntidadePublica,
+            MANAGER_5_NAME,
+            MANAGER_5_EMAIL,
+            UserRole.Gestor,
+            false,
+            SyncStatus.Synced
+        ),
+        User(
+            ASSISTANCE_3,
+            MUNICIPALITY,
+            OrganizationKind.EntidadePublica,
+            ASSISTANCE_3_NAME,
+            ASSISTANCE_3_EMAIL,
+            UserRole.Assistencia,
+            false,
+            SyncStatus.Synced
+        ),
+        User(
+            TECHNICIAN_5,
+            MUNICIPALITY,
+            OrganizationKind.EntidadePublica,
+            TECHNICIAN_5_NAME,
+            TECHNICIAN_5_EMAIL,
+            UserRole.Tecnico,
+            false,
+            SyncStatus.Synced
+        ),
+        User(
+            TECHNICIAN_6,
+            MUNICIPALITY,
+            OrganizationKind.EntidadePublica,
+            TECHNICIAN_6_NAME,
+            TECHNICIAN_6_EMAIL,
+            UserRole.Tecnico,
+            false,
+            SyncStatus.Synced
+        ),
+        // citizens, without an organization
+        User(
+            CITIZEN_1,
+            null,
+            null,
+            CITIZEN_1_NAME,
+            CITIZEN_1_EMAIL,
+            UserRole.Cidadao,
+            false,
+            SyncStatus.Synced
+        ),
+        User(
+            CITIZEN_2,
+            null,
+            null,
+            CITIZEN_2_NAME,
+            CITIZEN_2_EMAIL,
+            UserRole.Cidadao,
+            false,
+            SyncStatus.Synced
+        ),
     )
 
     fun machines(now: Instant) = listOf(
@@ -407,7 +561,9 @@ object DemoSeed {
             MACHINE_1_SN,
             MACHINE_1_MODEL,
             now,
-            SyncStatus.Synced
+            SyncStatus.Synced,
+            CLIENT_1_LATITUDE,
+            CLIENT_1_LONGITUDE
         ),
         Machine(
             MACHINE_2,
@@ -417,6 +573,8 @@ object DemoSeed {
             MACHINE_2_MODEL,
             now,
             SyncStatus.Synced,
+            CLIENT_1_LATITUDE,
+            CLIENT_1_LONGITUDE
         ),
         Machine(
             MACHINE_3,
@@ -425,7 +583,9 @@ object DemoSeed {
             MACHINE_3_SN,
             MACHINE_3_MODEL,
             now,
-            SyncStatus.Synced
+            SyncStatus.Synced,
+            CLIENT_1_LATITUDE,
+            CLIENT_1_LONGITUDE
         ),
         Machine(
             MACHINE_4,
@@ -434,7 +594,9 @@ object DemoSeed {
             MACHINE_4_SN,
             MACHINE_4_MODEL,
             now,
-            SyncStatus.Synced
+            SyncStatus.Synced,
+            CLIENT_1_LATITUDE,
+            CLIENT_1_LONGITUDE
         ),
         Machine(
             MACHINE_5,
@@ -443,7 +605,9 @@ object DemoSeed {
             MACHINE_5_SN,
             MACHINE_5_MODEL,
             now,
-            SyncStatus.Synced
+            SyncStatus.Synced,
+            CLIENT_1_LATITUDE,
+            CLIENT_1_LONGITUDE
         ),
         Machine(
             MACHINE_6,
@@ -452,7 +616,9 @@ object DemoSeed {
             MACHINE_6_SN,
             MACHINE_6_MODEL,
             now,
-            SyncStatus.Synced
+            SyncStatus.Synced,
+            CLIENT_1_LATITUDE,
+            CLIENT_1_LONGITUDE
         ),
         Machine(
             MACHINE_7,
@@ -461,7 +627,9 @@ object DemoSeed {
             MACHINE_7_SN,
             MACHINE_7_MODEL,
             now,
-            SyncStatus.Synced
+            SyncStatus.Synced,
+            CLIENT_1_LATITUDE,
+            CLIENT_1_LONGITUDE
         ),
         Machine(
             MACHINE_8,
@@ -470,7 +638,9 @@ object DemoSeed {
             MACHINE_8_SN,
             MACHINE_8_MODEL,
             now,
-            SyncStatus.Synced
+            SyncStatus.Synced,
+            CLIENT_1_LATITUDE,
+            CLIENT_1_LONGITUDE
         ),
         Machine(
             MACHINE_9,
@@ -479,7 +649,9 @@ object DemoSeed {
             MACHINE_9_SN,
             MACHINE_9_MODEL,
             now,
-            SyncStatus.Synced
+            SyncStatus.Synced,
+            CLIENT_2_LATITUDE,
+            CLIENT_2_LONGITUDE
         ),
         Machine(
             MACHINE_10,
@@ -488,7 +660,9 @@ object DemoSeed {
             MACHINE_10_SN,
             MACHINE_10_MODEL,
             now,
-            SyncStatus.Synced
+            SyncStatus.Synced,
+            CLIENT_2_LATITUDE,
+            CLIENT_2_LONGITUDE
         ),
         Machine(
             MACHINE_11,
@@ -497,7 +671,9 @@ object DemoSeed {
             MACHINE_11_SN,
             MACHINE_11_MODEL,
             now,
-            SyncStatus.Synced
+            SyncStatus.Synced,
+            CLIENT_2_LATITUDE,
+            CLIENT_2_LONGITUDE
         ),
         Machine(
             MACHINE_12,
@@ -506,7 +682,9 @@ object DemoSeed {
             MACHINE_12_SN,
             MACHINE_12_MODEL,
             now,
-            SyncStatus.Synced
+            SyncStatus.Synced,
+            CLIENT_2_LATITUDE,
+            CLIENT_2_LONGITUDE
         ),
         Machine(
             MACHINE_13,
@@ -515,7 +693,31 @@ object DemoSeed {
             MACHINE_13_SN,
             MACHINE_13_MODEL,
             now,
-            SyncStatus.Synced
+            SyncStatus.Synced,
+            CLIENT_2_LATITUDE,
+            CLIENT_2_LONGITUDE
+        ),
+        Machine(
+            MACHINE_14,
+            MUNICIPALITY,
+            MANUFACTURER_1,
+            MACHINE_14_SN,
+            MACHINE_14_MODEL,
+            now,
+            SyncStatus.Synced,
+            41.1470,
+            -8.6110
+        ),
+        Machine(
+            MACHINE_15,
+            MUNICIPALITY,
+            MANUFACTURER_1,
+            MACHINE_15_SN,
+            MACHINE_15_MODEL,
+            now,
+            SyncStatus.Synced,
+            41.1532,
+            -8.6146
         ),
     )
 
@@ -803,6 +1005,140 @@ object DemoSeed {
             IncidentStatus.Received,
             SyncStatus.Synced
         ),
+        // Município Demo's public spaces: no machine, the municipality owns and handles them.
+        // Citizens report without a severity, the support staff set it when triaging
+        Incident(
+            INCIDENT_15,
+            MUNICIPALITY,
+            null,
+            MUNICIPALITY,
+            CITIZEN_2.toString(),
+            CITIZEN_2_NAME,
+            null,
+            null,
+            INCIDENT_15_DESC,
+            null,
+            41.1429,
+            -8.6131,
+            8f,
+            now - 2.hours,
+            now - 2.hours + 1.minutes,
+            now,
+            IncidentStatus.Received,
+            SyncStatus.Synced,
+            IncidentCategory.Lighting,
+            INCIDENT_15_ADDRESS
+        ),
+        Incident(
+            INCIDENT_16,
+            MUNICIPALITY,
+            null,
+            MUNICIPALITY,
+            CITIZEN_1.toString(),
+            CITIZEN_1_NAME,
+            TECHNICIAN_5,
+            TECHNICIAN_5_NAME,
+            INCIDENT_16_DESC,
+            IncidentSeverity.Critical,
+            41.1475,
+            -8.6111,
+            12f,
+            now - 12.days,
+            now - 12.days + 1.minutes,
+            now,
+            IncidentStatus.Analysis,
+            SyncStatus.Synced,
+            IncidentCategory.Pavement,
+            INCIDENT_16_ADDRESS
+        ),
+        Incident(
+            INCIDENT_17,
+            MUNICIPALITY,
+            null,
+            MUNICIPALITY,
+            CITIZEN_2.toString(),
+            CITIZEN_2_NAME,
+            null,
+            null,
+            INCIDENT_17_DESC,
+            IncidentSeverity.Low,
+            41.1466,
+            -8.6180,
+            20f,
+            now - 3.days,
+            now - 3.days + 1.minutes,
+            now,
+            IncidentStatus.Received,
+            SyncStatus.Synced,
+            IncidentCategory.StreetFurniture,
+            INCIDENT_17_ADDRESS
+        ),
+        Incident(
+            INCIDENT_18,
+            MUNICIPALITY,
+            null,
+            MUNICIPALITY,
+            CITIZEN_1.toString(),
+            CITIZEN_1_NAME,
+            TECHNICIAN_6,
+            TECHNICIAN_6_NAME,
+            INCIDENT_18_DESC,
+            IncidentSeverity.Medium,
+            41.1458,
+            -8.6060,
+            15f,
+            now - 22.days,
+            now - 22.days + 1.minutes,
+            now,
+            IncidentStatus.Resolved,
+            SyncStatus.Synced,
+            IncidentCategory.Cleaning,
+            INCIDENT_18_ADDRESS
+        ),
+        Incident(
+            INCIDENT_19,
+            MUNICIPALITY,
+            null,
+            MUNICIPALITY,
+            CITIZEN_2.toString(),
+            CITIZEN_2_NAME,
+            null,
+            null,
+            INCIDENT_19_DESC,
+            null,
+            41.1520,
+            -8.6070,
+            10f,
+            now - 1.days,
+            now - 1.days + 1.minutes,
+            now,
+            IncidentStatus.Received,
+            SyncStatus.Synced,
+            IncidentCategory.Signage,
+            INCIDENT_19_ADDRESS
+        ),
+        // Rui reports the parking meter by its QR code: the municipality owns it, Fabricante Demo
+        // services it
+        Incident(
+            INCIDENT_20,
+            MUNICIPALITY,
+            MACHINE_14,
+            MANUFACTURER_1,
+            CITIZEN_1.toString(),
+            CITIZEN_1_NAME,
+            TECHNICIAN_1,
+            TECHNICIAN_1_NAME,
+            INCIDENT_20_DESC,
+            IncidentSeverity.Medium,
+            41.1471,
+            -8.6109,
+            9f,
+            now - (1.days + 3.hours),
+            now - (1.days + 3.hours) + 1.minutes,
+            now,
+            IncidentStatus.Analysis,
+            SyncStatus.Synced
+        ),
     )
 
     // assigned_to holds the technician's id, as Mappers.kt stores it from the API, and
@@ -1082,5 +1418,86 @@ object DemoSeed {
             now - 3.hours,
             SyncStatus.Synced
         ),
+        // incident 16, the pothole: critical, Vasco's
+        IncidentUpdate(
+            UPDATE_25,
+            INCIDENT_16,
+            ASSISTANCE_3_NAME,
+            UPDATE_25_MESSAGE,
+            IncidentStatus.Analysis,
+            TECHNICIAN_5.toString(),
+            TECHNICIAN_5_NAME,
+            now - (11.days + 20.hours),
+            SyncStatus.Synced,
+            IncidentSeverity.Critical
+        ),
+        IncidentUpdate(
+            UPDATE_26,
+            INCIDENT_16,
+            TECHNICIAN_5_NAME,
+            UPDATE_26_MESSAGE,
+            null,
+            null,
+            null,
+            now - 11.days,
+            SyncStatus.Synced
+        ),
+        // incident 18, the overflowing bin: emptied by Xavier
+        IncidentUpdate(
+            UPDATE_27,
+            INCIDENT_18,
+            ASSISTANCE_3_NAME,
+            null,
+            IncidentStatus.Analysis,
+            TECHNICIAN_6.toString(),
+            TECHNICIAN_6_NAME,
+            now - (21.days + 22.hours),
+            SyncStatus.Synced,
+            IncidentSeverity.Medium
+        ),
+        IncidentUpdate(
+            UPDATE_28,
+            INCIDENT_18,
+            TECHNICIAN_6_NAME,
+            UPDATE_28_MESSAGE,
+            IncidentStatus.Resolved,
+            null,
+            null,
+            now - (21.days + 3.hours),
+            SyncStatus.Synced
+        ),
+        // incident 17, the bench: triaged, no technician yet
+        IncidentUpdate(
+            UPDATE_29,
+            INCIDENT_17,
+            ASSISTANCE_3_NAME,
+            null,
+            null,
+            null,
+            null,
+            now - (2.days + 20.hours),
+            SyncStatus.Synced,
+            IncidentSeverity.Low
+        ),
+        // incident 20, the parking meter: Fabricante Demo's Carla sends Bruno
+        IncidentUpdate(
+            UPDATE_30,
+            INCIDENT_20,
+            ASSISTANCE_1_NAME,
+            UPDATE_30_MESSAGE,
+            IncidentStatus.Analysis,
+            TECHNICIAN_1.toString(),
+            TECHNICIAN_1_NAME,
+            now - 1.days,
+            SyncStatus.Synced,
+            IncidentSeverity.Medium
+        ),
+    )
+
+    // «também me afeta»: Rui backs the street light and the stop sign, Sara the pothole
+    val supports = listOf(
+        IncidentSupport(INCIDENT_15, CITIZEN_1),
+        IncidentSupport(INCIDENT_19, CITIZEN_1),
+        IncidentSupport(INCIDENT_16, CITIZEN_2),
     )
 }

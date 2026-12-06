@@ -5,6 +5,10 @@
         android:icon="@drawable/ic_incidents"
         android:title="@string/incidents_fragment_title"/>
     <item
+        android:id="@+id/map"
+        android:icon="@drawable/ic_map"
+        android:title="@string/map_fragment_title"/>
+    <item
         android:id="@+id/machines"
         android:icon="@drawable/ic_machines"
         android:title="@string/machines_fragment_title"/>

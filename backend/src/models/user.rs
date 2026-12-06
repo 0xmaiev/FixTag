@@ -8,9 +8,11 @@ use {
 #[derive(Debug, Serialize, Deserialize, sqlx::FromRow, utoipa::ToSchema)]
 pub struct User {
     pub id: Uuid,
-    pub organization_id: Uuid,
-    /// Which side the user works for, the client or the manufacturer
-    pub organization_kind: OrganizationKind,
+    /// `null` only for citizens
+    pub organization_id: Option<Uuid>,
+    /// Which side the user works for: a client, a manufacturer or a public entity. `null` only
+    /// for citizens
+    pub organization_kind: Option<OrganizationKind>,
     pub name: String,
     pub email: String,
     #[serde(skip)]

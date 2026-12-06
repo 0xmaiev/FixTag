@@ -1,9 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
 
-    <string name="app_desc">Assistência técnica de máquinas industriais</string>
+    <string name="app_desc">Avarias em equipamentos e espaços públicos</string>
     <string name="demo_login_operator">Cliente</string>
     <string name="demo_login_assistance">Fabricante</string>
+    <string name="demo_login_public_entity">Entidade pública</string>
+    <string name="demo_login_citizen">Cidadão</string>
     <string name="location_permission_needed">Permissão de localização é necessária.</string>
     <string name="camera_permission_needed">Permissão da câmara é necessária.</string>
     <string name="mic_permission_needed">Permissão do microfone é necessária.</string>
@@ -75,6 +77,13 @@
     <string name="severity_low">Baixa</string>
     <string name="severity_medium">Média</string>
     <string name="severity_critical">Crítica</string>
+    <string name="severity_untriaged">Por triar</string>
+    <string name="category_lighting">Iluminação</string>
+    <string name="category_pavement">Pavimento</string>
+    <string name="category_street_furniture">Mobiliário urbano</string>
+    <string name="category_cleaning">Limpeza</string>
+    <string name="category_signage">Sinalização</string>
+    <string name="category_other">Outro</string>
     <string name="incident_received">Recebido</string>
     <string name="incident_analysis">Analisando</string>
     <string name="incident_resolved">Resolvido</string>
@@ -125,6 +134,7 @@
     <string name="role_technician">Técnico</string>
     <string name="role_assistance">Assistência</string>
     <string name="role_manager">Gestor</string>
+    <string name="role_citizen">Cidadão</string>
 
     <!-- incident detail: edit, updates and the technician -->
     <string name="edit">Editar</string>
@@ -173,4 +183,45 @@
     <string name="done">Concluído</string>
     <string name="registration_failed">Não foi possível registar o cliente. O registo precisa de ligação ao servidor.</string>
     <string name="member_creation_failed">Não foi possível criar a conta. Criar contas precisa de ligação ao servidor.</string>
+
+    <!-- 12/06: cidadãos e entidades públicas -->
+    <string name="action_sign_up">Criar conta de cidadão</string>
+    <string name="sign_up_fragment_title">Conta de cidadão</string>
+    <string name="sign_up_intro">Reporte problemas nos espaços públicos à sua volta e acompanhe o que lhes acontece. As contas das organizações são criadas pelo respetivo gestor.</string>
+    <string name="sign_up_failed">Não foi possível criar a conta. Criar conta precisa de ligação ao servidor.</string>
+    <string name="subject_public_space">Espaço público</string>
+    <string name="subject_machine">Equipamento</string>
+    <string name="category_section_title">Categoria</string>
+    <string name="empty_category_error">Escolha uma categoria</string>
+    <string name="address_hint">Rua e número, ou um ponto de referência (opcional)</string>
+    <string name="no_location">Ainda sem localização</string>
+    <string name="empty_location_error">Adicione a localização: é ela que decide que entidade pública trata o problema</string>
+    <string name="no_public_entity_error">Nenhuma entidade pública cobre este local</string>
+    <string name="support_button">Também me afeta · %d</string>
+    <plurals name="supports_count">
+        <item quantity="one">%d cidadão afetado</item>
+        <item quantity="many">%d cidadãos afetados</item>
+        <item quantity="other">%d cidadãos afetados</item>
+    </plurals>
+    <string name="support_failed">Sem ligação ao servidor. Tente de novo.</string>
+    <string name="update_severity">Gravidade: %s</string>
+
+    <!-- Mapa -->
+    <string name="map_fragment_title">Mapa</string>
+    <string name="map_filter_open">Em aberto</string>
+    <string name="map_filter_unassigned">Sem técnico</string>
+    <plurals name="map_without_location">
+        <item quantity="one">%d sem localização · ver lista</item>
+        <item quantity="many">%d sem localização · ver lista</item>
+        <item quantity="other">%d sem localização · ver lista</item>
+    </plurals>
+    <plurals name="map_incidents_here">
+        <item quantity="one">%d ocorrência neste local</item>
+        <item quantity="many">%d ocorrências neste local</item>
+        <item quantity="other">%d ocorrências neste local</item>
+    </plurals>
+    <string name="map_offline">Sem ligação: o mapa não carregou. Os marcadores ficam sobre um fundo liso.</string>
+    <string name="map_details">Ver detalhe</string>
+    <string name="map_navigate">Navegar</string>
+    <string name="map_no_navigation_app">Não há nenhuma app de navegação neste telemóvel</string>
 </resources>

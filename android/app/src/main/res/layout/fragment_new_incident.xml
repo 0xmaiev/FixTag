@@ -37,6 +37,112 @@
                 android:orientation="vertical"
                 android:padding="10dp">
 
+                <!-- citizens and a public entity's staff choose: a problem in a public space,
+                     or one with a machine (its QR code). Everyone else only reports machines,
+                     and an edit keeps what it was, so the fragment hides it then -->
+                <com.google.android.material.chip.ChipGroup
+                    android:id="@+id/subjectKind"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginHorizontal="20dp"
+                    android:layout_marginTop="10dp"
+                    app:checkedChip="@+id/publicSpaceChip"
+                    app:selectionRequired="true"
+                    app:singleSelection="true">
+
+                    <com.google.android.material.chip.Chip
+                        android:id="@+id/publicSpaceChip"
+                        style="@style/Widget.Material3.Chip.Filter"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/subject_public_space" />
+
+                    <com.google.android.material.chip.Chip
+                        android:id="@+id/machineChip"
+                        style="@style/Widget.Material3.Chip.Filter"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/subject_machine" />
+                </com.google.android.material.chip.ChipGroup>
+
+                <!-- a problem in a public space: what kind, and where in words -->
+                <LinearLayout
+                    android:id="@+id/categorySectionLayout"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_margin="10dp"
+                    android:orientation="vertical"
+                    android:visibility="gone">
+
+                    <TextView
+                        android:id="@+id/categorySectionTitle"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_margin="5dp"
+                        android:text="@string/category_section_title"
+                        android:textSize="14sp" />
+
+                    <com.google.android.material.chip.ChipGroup
+                        android:id="@+id/category"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginHorizontal="10dp"
+                        app:singleSelection="true">
+
+                        <com.google.android.material.chip.Chip
+                            android:id="@+id/categoryLightingChip"
+                            style="@style/Widget.Material3.Chip.Filter"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/category_lighting" />
+
+                        <com.google.android.material.chip.Chip
+                            android:id="@+id/categoryPavementChip"
+                            style="@style/Widget.Material3.Chip.Filter"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/category_pavement" />
+
+                        <com.google.android.material.chip.Chip
+                            android:id="@+id/categoryStreetFurnitureChip"
+                            style="@style/Widget.Material3.Chip.Filter"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/category_street_furniture" />
+
+                        <com.google.android.material.chip.Chip
+                            android:id="@+id/categoryCleaningChip"
+                            style="@style/Widget.Material3.Chip.Filter"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/category_cleaning" />
+
+                        <com.google.android.material.chip.Chip
+                            android:id="@+id/categorySignageChip"
+                            style="@style/Widget.Material3.Chip.Filter"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/category_signage" />
+
+                        <com.google.android.material.chip.Chip
+                            android:id="@+id/categoryOtherChip"
+                            style="@style/Widget.Material3.Chip.Filter"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/category_other" />
+                    </com.google.android.material.chip.ChipGroup>
+
+                    <EditText
+                        android:id="@+id/address"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_margin="10dp"
+                        android:hint="@string/address_hint"
+                        android:importantForAutofill="no"
+                        android:inputType="textPostalAddress|textCapSentences"
+                        android:minHeight="48dp" />
+                </LinearLayout>
+
                 <LinearLayout
                     android:id="@+id/associatedMachineLayout"
                     android:layout_width="match_parent"
@@ -253,6 +359,16 @@
                         android:layout_margin="5dp"
                         android:gravity="center|start"
                         android:text="@string/location_section_title"
+                        android:textSize="14sp" />
+                    <!-- what the button got, so the reporter knows it worked -->
+                    <TextView
+                        android:id="@+id/locationValue"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_gravity="center_vertical"
+                        android:layout_margin="5dp"
+                        android:layout_weight="1"
+                        android:text="@string/no_location"
                         android:textSize="14sp" />
                     <ImageButton
                         android:id="@+id/addLocationButton"

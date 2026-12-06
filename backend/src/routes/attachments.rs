@@ -44,12 +44,13 @@ pub async fn fetch_attachment(
         "SELECT a.content_type, a.storage_key
            FROM attachments a
            JOIN incidents i ON i.id = a.incident_id
-          WHERE a.id = $4 AND ",
+          WHERE a.id = $5 AND ",
         incident_scope!()
     ))
     .bind(scope.client())
     .bind(scope.manufacturer())
     .bind(scope.technician())
+    .bind(scope.citizen())
     .bind(id)
     .fetch_optional(&state.db)
     .await?

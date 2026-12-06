@@ -16,7 +16,7 @@ import androidx.recyclerview.widget.RecyclerView
 import com.example.fixtag.AppViewModelFactory
 import com.example.fixtag.FixTag
 import com.example.fixtag.R
-import com.example.fixtag.data.model.isSupport
+import com.example.fixtag.data.model.isManufacturerSupport
 import com.example.fixtag.ui.adapters.MachineAdapter
 import com.example.fixtag.ui.confirmDeletePending
 import com.example.fixtag.ui.main.MainViewModel
@@ -90,7 +90,8 @@ class MachinesFragment : Fragment() {
             mainViewModel.switchProfile()
         }
         showPendingCount(view, mainViewModel.pendingCount)
-        showFor(newMachineButton, mainViewModel.user) { it.isSupport }
+        // only a manufacturer's support staff, not a public entity's
+        showFor(newMachineButton, mainViewModel.user) { it.isManufacturerSupport }
         showLogout(switchProfileButton)
     }
 

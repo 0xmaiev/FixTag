@@ -23,14 +23,15 @@ import com.example.fixtag.ui.SELECT_MACHINE_REQUEST_KEY
 import com.example.fixtag.ui.adapters.MachineSelectAdapter
 import com.example.fixtag.ui.viewmodels.MachinesViewModel
 import kotlinx.coroutines.launch
+import kotlin.uuid.Uuid
 
 // A dialog-based list with single item selection.
-class MachineSelectDialogFragment(
-    private val initialSelection: Machine?
-) : DialogFragment() {
+class MachineSelectDialogFragment() : DialogFragment() {
 
     companion object {
-        fun newInstance() = MachineSelectDialogFragment
+        fun newInstance(initialSelection: Machine?) = MachineSelectDialogFragment().apply {
+            arguments = Bundle().apply { putString(MACHINE_ID_KEY, initialSelection?.id?.toString()) }
+        }
     }
 
     private val viewModel: MachinesViewModel by viewModels {
@@ -52,7 +53,7 @@ class MachineSelectDialogFragment(
             bundle.putString(MACHINE_ID_KEY, data?.machine?.id.toString())
             setFragmentResult(SELECT_MACHINE_REQUEST_KEY, bundle)
         }
-        adapter.setInitialSelection(initialSelection?.id)
+        adapter.setInitialSelection(arguments?.getString(MACHINE_ID_KEY)?.let(Uuid::parse))
 
         // allow canceling by pressing back button
         setCancelable(true)
